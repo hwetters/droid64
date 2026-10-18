@@ -11,9 +11,9 @@ public class MainPanelTest {
 
 	@Test
 	public void test() {
-		JFrame frame = new JFrame();
+		var frame = new JFrame();
 		frame.setVisible(false);
-		MainPanel mainPanel = new MainPanel(frame);
+		var mainPanel = new MainPanel(frame);
 		mainPanel.scanForD64Files(new File("."), null);
 		mainPanel.setPluginButtonLabel(Integer.MAX_VALUE, "");
 		Assert.assertNotNull("", mainPanel.getParent());

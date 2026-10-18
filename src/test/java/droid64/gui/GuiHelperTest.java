@@ -21,10 +21,10 @@ public class GuiHelperTest {
 		Assert.assertNotNull("", GuiHelper.toString(new IllegalArgumentException("")));
 		GuiHelper.setDefaultFonts();
 
-		Assert.assertNotNull("", GuiHelper.addMenuItem(new JMenu(), "x", 'x', x -> String.valueOf(x)));
-		Assert.assertNotNull("", GuiHelper.addMenuItem(new JMenu(), "x", (Character) null, x -> String.valueOf(x)));
-		Assert.assertNotNull("", GuiHelper.addMenuItem(new JPopupMenu(), "x", 'x', x -> String.valueOf(x)));
-		Assert.assertNotNull("", GuiHelper.addMenuItem(new JPopupMenu(), "x", (Character) null, x -> String.valueOf(x)));
+		Assert.assertNotNull("", GuiHelper.addMenuItem(new JMenu(), "x", 'x', String::valueOf));
+		Assert.assertNotNull("", GuiHelper.addMenuItem(new JMenu(), "x", (Character) null, String::valueOf));
+		Assert.assertNotNull("", GuiHelper.addMenuItem(new JPopupMenu(), "x", 'x', String::valueOf));
+		Assert.assertNotNull("", GuiHelper.addMenuItem(new JPopupMenu(), "x", (Character) null, String::valueOf));
 
 		Assert.assertNotNull("", GuiHelper.getClassNames(java.sql.Driver.class));
 

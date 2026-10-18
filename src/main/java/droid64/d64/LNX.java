@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import droid64.gui.BAMPanel.BamTrack;
-import droid64.gui.ConsoleStream;
+import droid64.gui.StringOutputStream;
 
 /**
  * <p> Created on 2015-Oct-15 </p>
@@ -33,13 +33,15 @@ public class LNX extends DiskImage {
 	/** The CR delimiter used in the LNX directory structure. */
 	private static final int LNX_MARK = 0x0d;
 
-	public LNX(ConsoleStream consoleStream) {
+	public LNX(DiskImageType imageFormat, StringOutputStream consoleStream) {
 		this.feedbackStream = consoleStream;
+		this.imageFormat  = imageFormat;
 		bam = new CbmBam(0, 1);
 	}
 
-	public LNX(byte[] imageData, ConsoleStream consoleStream) {
+	public LNX(DiskImageType imageFormat, byte[] imageData, StringOutputStream consoleStream) {
 		this.feedbackStream = consoleStream;
+		this.imageFormat  = imageFormat;
 		cbmDisk = imageData;
 		bam = new CbmBam(0, 1);
 	}
@@ -177,6 +179,11 @@ public class LNX extends DiskImage {
 	}
 
 	@Override
+	public boolean hasBam() {
+		return false;
+	}
+
+	@Override
 	public BamTrack[] getBamTable() {
 		return new BamTrack[0];
 	}
@@ -266,11 +273,6 @@ public class LNX extends DiskImage {
 	}
 
 	@Override
-	public int getNextSector(int track, int sector) {
-		return sector;
-	}
-
-	@Override
 	public TrackSector getSector(int offset) {
 		return null;
 	}
@@ -299,5 +301,4 @@ public class LNX extends DiskImage {
 	public int getMaxSectorCount() {
 		return DEFAULT_ZERO;
 	}
-
 }

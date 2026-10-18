@@ -17,13 +17,13 @@ public class ExternalProgramTest {
 	@Test
 	public void test() throws IOException {
 
-		File tmpFile = File.createTempFile("UnitTest_", ".d64");
+		var tmpFile = File.createTempFile("UnitTest_", ".d64");
 		tmpFile.deleteOnExit();
 
-		File targetFile = File.createTempFile("UnitTest_", ".tmp");
+		var targetFile = File.createTempFile("UnitTest_", ".tmp");
 		targetFile.deleteOnExit();
 
-		ExternalProgram prg = new ExternalProgram("cmd", "{Image} {Files} {ImageFiles} {Target} {ImageType} {DriveType} EXTRA", "description", "label", false);
+		var prg = new ExternalProgram("cmd", "{Image} {Files} {ImageFiles} {Target} {ImageType} {DriveType} EXTRA", "description", "label", false);
 		List<String> imageFiles = Arrays.asList(new String[] {"10", "11", "12" });
 		List<String> args = prg.getExecute(tmpFile, imageFiles, targetFile, tmpFile.getParentFile(), DiskImageType.D64);
 

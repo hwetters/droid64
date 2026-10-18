@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>C64 emulator</title>
+	<style>
+		html, body {
+			margin: 0;
+			height: 100%;
+			background: #000;
+		}
+		#game {
+			width: 100%;
+			height: 100%;
+		}
+	</style>
+</head>
+<body>
+<div id="game"></div>
+<script>
+	// Runs EmulatorJS with its VICE cores, which include the Commodore ROMs. The DroiD64 page loads this page in a frame
+	// for each run, and calls startEmulator with the file's data, so closing the frame stops the emulator.
+	window.startEmulator = function (bytes, name, system) {
+		// EmulatorJS draws with WebGL. Chrome refuses new WebGL contexts after a graphics problem, or when a page
+		// has too many, and the emulator then fails with an unclear error.
+		if (!webglAvailable()) {
+			throw new Error("WebGL is not available, so the emulator can't draw. Reload the page, and if that doesn't help, "
+					+ "check that WebGL is enabled on chrome://gpu, or restart the browser.");
+		}
+		// The file is made here: EmulatorJS doesn't recognize a File made by another page as a file
+		var file = new File([bytes], name);
+		var data = "https://cdn.emulatorjs.org/stable/data/";
+		window.EJS_player = "#game";
+		window.EJS_core = system;
+		window.EJS_gameName = file.name.replace(/\.[^.]*$/, "");
+		window.EJS_gameUrl = file;
+		window.EJS_pathtodata = data;
+		window.EJS_startOnLoaded = true;
+		window.EJS_color = "#7869c4";
+		var script = document.createElement("script");
+		script.src = data + "loader.js";
+		document.body.appendChild(script);
+	};
+
+	function webglAvailable() {
+		var canvas = document.createElement("canvas");
+		var gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+		if (!gl) {
+			return false;
+		}
+		// Free the test context at once, as the number of contexts is limited
+		var lose = gl.getExtension("WEBGL_lose_context");
+		if (lose) {
+			lose.loseContext();
+		}
+		return true;
+	}
+
+	// Called by the DroiD64 page before it removes this frame: free the emulator's WebGL context now, instead of
+	// when the browser gets to it, so the next run can get one
+	window.stopEmulator = function () {
+		document.querySelectorAll("canvas").forEach(function (canvas) {
+			var gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+			var lose = gl && gl.getExtension("WEBGL_lose_context");
+			if (lose) {
+				lose.loseContext();
+			}
+		});
+	};
+</script>
+</body>
+</html>

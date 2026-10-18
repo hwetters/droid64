@@ -8,7 +8,6 @@ import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.filechooser.FileFilter;
 
-import droid64.d64.Utility;
 
 public class FileDialogHelper {
 
@@ -17,6 +16,7 @@ public class FileDialogHelper {
 	private static JFileChooser fontFileChooser = null;
 	private static Component owner = new JFrame();
 
+	/** Hidden constructor */
 	private FileDialogHelper() {
 		super();
 	}
@@ -40,7 +40,7 @@ public class FileDialogHelper {
 	public static String openTextFileDialog(String title, File directory, String defaultName, boolean saveMode, String[] extFilter) {
 		if (textFileChooser == null) {
 			textFileChooser = new JFileChooser(directory);
-			FileFilter fileFilter = getFileFilter("Text", extFilter);
+			var fileFilter = getFileFilter("Text", extFilter);
 			textFileChooser.addChoosableFileFilter(fileFilter);
 			textFileChooser.setFileFilter(fileFilter);
 			textFileChooser.setMultiSelectionEnabled(false);
@@ -51,21 +51,29 @@ public class FileDialogHelper {
 		if (saveMode) {
 			textFileChooser.setDialogTitle(title != null ? title : "Save text file ");
 			if (textFileChooser.showSaveDialog(owner) == JFileChooser.APPROVE_OPTION) {
-				return textFileChooser.getSelectedFile()+Utility.EMPTY;
+				return getPath(textFileChooser.getSelectedFile());
 			}
 		} else {
 			textFileChooser.setDialogTitle(title != null ? title : "Open text file");
 			if (textFileChooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) {
-				return textFileChooser.getSelectedFile()+Utility.EMPTY;
+				return getPath(textFileChooser.getSelectedFile());
 			}
 		}
 		return null;
 	}
 
+	/**
+	 * open the font dialog
+	 * @param title
+	 * @param directory
+	 * @param defaultName
+	 * @param extFilter
+	 * @return the selected font, or null if no font was selected
+	 */
 	public static String openFontFileDialog(String title, String directory, String defaultName, String[] extFilter) {
 		if (fontFileChooser == null) {
 			fontFileChooser = new JFileChooser(directory);
-			FileFilter fileFilter = getFileFilter("TrueType Font", extFilter);
+			var fileFilter = getFileFilter("TrueType Font", extFilter);
 			fontFileChooser.addChoosableFileFilter(fileFilter);
 			fontFileChooser.setFileFilter(fileFilter);
 			fontFileChooser.setMultiSelectionEnabled(false);
@@ -75,7 +83,7 @@ public class FileDialogHelper {
 		fontFileChooser.setSelectedFile(getDefaultFile(defaultName, extFilter));
 		fontFileChooser.setDialogTitle(title != null ? title : "Open font file");
 		if (fontFileChooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) {
-			return fontFileChooser.getSelectedFile()+Utility.EMPTY;
+			return getPath(fontFileChooser.getSelectedFile());
 		}
 		return null;
 	}
@@ -101,7 +109,7 @@ public class FileDialogHelper {
 	public static File openImageFileDialog(File directory, String defaultName, boolean saveMode) {
 		if (imageFileChooser == null) {
 			imageFileChooser = new JFileChooser(directory);
-			FileFilter fileFilter = getDiskImageFileFilter();
+			var fileFilter = getDiskImageFileFilter();
 			imageFileChooser.addChoosableFileFilter(fileFilter);
 			imageFileChooser.setFileFilter(fileFilter);
 			imageFileChooser.setMultiSelectionEnabled(false);
@@ -157,7 +165,9 @@ public class FileDialogHelper {
 				if (f.isDirectory()) {
 					return true;
 				} else {
-					return Setting.getFileExtensionMap().values().stream().flatMap(List<String>::stream).anyMatch(ext -> f.getName().toLowerCase().endsWith(ext.toLowerCase()));
+					return Setting.getFileExtensionMap().values().stream()
+							.flatMap(List<String>::stream)
+							.anyMatch(ext -> f.getName().toLowerCase().endsWith(ext.toLowerCase()));
 				}
 			}
 			@Override
@@ -181,6 +191,11 @@ public class FileDialogHelper {
 		} else {
 			return null;
 		}
+	}
+
+	/** @return the path of the chosen file, or null when none was chosen */
+	private static String getPath(File file) {
+		return file != null ? file.getPath() : null;
 	}
 
 	protected static void setChoosers(JFileChooser text, JFileChooser image, JFileChooser font) {

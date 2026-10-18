@@ -5,9 +5,13 @@ import java.io.File;
 import java.io.InputStreamReader;
 import java.lang.ProcessBuilder.Redirect;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
+import javax.swing.JOptionPane;
+
+import droid64.DroiD64;
 import droid64.d64.DiskImage;
 import droid64.d64.DiskImageType;
 import droid64.d64.Utility;
@@ -95,8 +99,12 @@ public class ExternalProgram {
 		if (sourceFiles != null && !sourceFiles.isEmpty()) {
 			sourceFiles.stream().filter(s -> s!= null && !s.isEmpty()).forEach(fName -> {
 				files.add(fName);
-				if (sourceImage != null && sourceImage.exists() && imageType != DiskImageType.UNDEFINED) {
+				if (sourceImage != null && sourceImage.exists()) {
+					if (imageType != DiskImageType.UNDEFINED) {
 						imagefiles.add(sourceImage.getPath() + ":" + fName);	
+					} else if (sourceImage.isDirectory()) {
+						imagefiles.add(fName);
+					}
 				}
 			});
 		}
@@ -110,54 +118,55 @@ public class ExternalProgram {
 		}
 		args.add(command);
 		for (String s : arguments.split("\\s+")) {
-			switch (s) {
-			case IMAGE:
-				if (sourceImage != null && sourceImage.exists()) {
-					args.add(sourceImage.getPath());
-				}
-				break;
-			case FILES:
-				if (!files.isEmpty()) {
-					args.addAll(files);
-				}
-				break;
-			case IMAGEFILES:
-				if (!imagefiles.isEmpty()) {
-					args.addAll(imagefiles);
-				} else if (sourceImage != null && sourceImage.exists() && sourceImage.isFile()) {
-					args.add(sourceImage.getPath());
-				}
-				break;
-			case TARGET:
-				if (target != null) {
-					args.add(target.getPath());
-				}
-				break;
-			case NEWFILE:
+			if (NEWFILE.equals(s)) {
 				var newFile = FileDialogHelper.openImageFileDialog(directory, null, true);
 				if (newFile == null) {
+					// Cancelled: nothing to run
 					return new ArrayList<>();
 				}
 				args.add(newFile.getPath());
-				break;
-			case IMAGETYPE:
-				args.add(DiskImage.getImageTypeName(imageType));
-				break;
-			case DRIVETYPE:
-				args.add(imageType.driveName);
-				break;
-			case EXT_ARGUMENTS:
-				if (!Utility.isEmpty(extArguments)) {
-					args.add(extArguments);
-				}
-				break;
-			default:
-				if (!Utility.isEmpty(s)) {
-					args.add(s);
-				}
+			} else {
+				args.addAll(getArgumentValues(s, sourceImage, target, imagefiles, files, imageType));
 			}
 		}
 		return args;
+	}
+
+	/**
+	 * @param argument an argument of the command: a placeholder like {Image}, or text
+	 * @return the values of the placeholder, which can be none, or the text itself
+	 */
+	private List<String> getArgumentValues(String argument, File sourceImage, File target, List<String> imagefiles, List<String> files, DiskImageType imageType) {
+		var image = sourceImage != null && sourceImage.exists() ? sourceImage : null;
+		switch (argument) {
+		case IMAGE:
+			return getPath(image);
+		case FILES:
+			return files;
+		case IMAGEFILES:
+			if (!imagefiles.isEmpty()) {
+				return imagefiles;
+			}
+			return image != null && image.isFile() ? getPath(image) : Collections.emptyList();
+		case TARGET:
+			return getPath(target);
+		case IMAGETYPE:
+			return Collections.singletonList(DiskImage.getImageTypeName(imageType));
+		case DRIVETYPE:
+			return Collections.singletonList(imageType.driveName);
+		case EXT_ARGUMENTS:
+			return getText(extArguments);
+		default:
+			return getText(argument);
+		}
+	}
+
+	private static List<String> getPath(File file) {
+		return file != null ? Collections.singletonList(file.getPath()) : Collections.emptyList();
+	}
+
+	private static List<String> getText(String text) {
+		return Utility.isEmpty(text) ? Collections.emptyList() : Collections.singletonList(text);
 	}
 
 	/**
@@ -169,6 +178,14 @@ public class ExternalProgram {
 	public void runProgram(final File imageFile, final List<String> execArgs, final MainPanel mainPanel) {
 		if (execArgs == null || execArgs.isEmpty()) {
 			mainPanel.appendConsole("No command to execute!");
+			return;
+		}
+		if (BrowserSupport.IN_BROWSER) {
+			// A web page can't start programs. The process would never finish, and keep the browser busy waiting for it.
+			var message = "External programs like " + execArgs.get(0) + " can't be run when DroiD64 is running in a web browser.";
+			mainPanel.appendConsole(message);
+			JOptionPane.showMessageDialog(mainPanel.getParent(), message, DroiD64.PROGNAME + " - " + label, JOptionPane.INFORMATION_MESSAGE);
+			return;
 		}
 		try {
 			mainPanel.appendConsole("Executing: " + execArgs);

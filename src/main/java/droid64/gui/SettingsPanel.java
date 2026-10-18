@@ -13,8 +13,12 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -40,9 +44,12 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.plaf.basic.BasicComboBoxRenderer;
 
+import droid64.DroiD64;
 import droid64.d64.Utility;
 import droid64.db.DaoFactory;
 import droid64.db.DaoFactoryImpl;
@@ -85,6 +92,8 @@ public class SettingsPanel extends JPanel {
 	// GUI
 	private final JCheckBox exitConfirmCheckBox = new JCheckBox(
 			Utility.getMessage(Resources.DROID64_SETTINGS_CONFIRMEXIT));
+	private final JCheckBox overwriteConfirmCheckBox = new JCheckBox(
+			Utility.getMessage(Resources.DROID64_SETTINGS_CONFIRMOVERWRITE));
 	private final JCheckBox hideConsoleCheckBox = new JCheckBox(
 			Utility.getMessage(Resources.DROID64_SETTINGS_HIDECONSOLE));
 	private final JCheckBox bookmarkBarCheckBox = new JCheckBox(
@@ -113,8 +122,14 @@ public class SettingsPanel extends JPanel {
 			Setting.FILE_EXT_D82.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	private final JTextField fileExtD88 = new JTextField(
 			Setting.FILE_EXT_D88.getList().stream().collect(Collectors.joining(Setting.DELIM)));
+	private final JTextField fileExtD90 = new JTextField(
+			Setting.FILE_EXT_D90.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	private final JTextField fileExtLNX = new JTextField(
 			Setting.FILE_EXT_LNX.getList().stream().collect(Collectors.joining(Setting.DELIM)));
+	private final JTextField fileExtADF = new JTextField(
+			Setting.FILE_EXT_ADF.getList().stream().collect(Collectors.joining(Setting.DELIM)));
+	private final JTextField fileExtRDSK = new JTextField(
+			Setting.FILE_EXT_RDSK.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	private final JTextField fileExtT64 = new JTextField(
 			Setting.FILE_EXT_T64.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	private final JTextField fileExtD64gz = new JTextField(
@@ -131,8 +146,14 @@ public class SettingsPanel extends JPanel {
 			Setting.FILE_EXT_D82_GZ.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	private final JTextField fileExtD88gz = new JTextField(
 			Setting.FILE_EXT_D88_GZ.getList().stream().collect(Collectors.joining(Setting.DELIM)));
+	private final JTextField fileExtD90gz = new JTextField(
+			Setting.FILE_EXT_D90_GZ.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	private final JTextField fileExtLNXgz = new JTextField(
 			Setting.FILE_EXT_LNX_GZ.getList().stream().collect(Collectors.joining(Setting.DELIM)));
+	private final JTextField fileExtADFgz = new JTextField(
+			Setting.FILE_EXT_ADF_GZ.getList().stream().collect(Collectors.joining(Setting.DELIM)));
+	private final JTextField fileExtRDSKgz = new JTextField(
+			Setting.FILE_EXT_RDSK_GZ.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	private final JTextField fileExtT64gz = new JTextField(
 			Setting.FILE_EXT_T64_GZ.getList().stream().collect(Collectors.joining(Setting.DELIM)));
 	// Colors
@@ -141,12 +162,15 @@ public class SettingsPanel extends JPanel {
 	private final JButton colorBgButton = new JButton(LBL_BACKGROUND);
 	private final JButton colorCpmFgButton = new JButton(LBL_FOREGROUND);
 	private final JButton colorCpmBgButton = new JButton(LBL_BACKGROUND);
+	private final JButton colorAmigaFgButton = new JButton(LBL_FOREGROUND);
+	private final JButton colorAmigaBgButton = new JButton(LBL_BACKGROUND);
 	private final JButton colorLocalFgButton = new JButton(LBL_FOREGROUND);
 	private final JButton colorLocalBgButton = new JButton(LBL_BACKGROUND);
-
+	
 	private Font cbmFont = Setting.CBM_FONT.getFont();
 	private Font sysFont = Setting.SYS_FONT.getFont();
 	private Font consoleFont = Setting.CONSOLE_FONT.getFont();
+	private Font adfFont = Setting.ADF_FONT.getFont();
 
 	// Plugin settings
 	private final JTextField[] pluginLabelTextField = new JTextField[Setting.MAX_PLUGINS];
@@ -279,10 +303,13 @@ public class SettingsPanel extends JPanel {
 		addFields(7, Resources.DROID64_SETTINGS_EXT_D81, fileExtD81, fileExtD81gz, guiPanel, gbc);
 		addFields(8, Resources.DROID64_SETTINGS_EXT_D82, fileExtD82, fileExtD82gz, guiPanel, gbc);
 		addFields(9, Resources.DROID64_SETTINGS_EXT_D88, fileExtD88, fileExtD88gz, guiPanel, gbc);
-		addFields(10, Resources.DROID64_SETTINGS_EXT_T64, fileExtT64, fileExtT64gz, guiPanel, gbc);
-		addFields(11, Resources.DROID64_SETTINGS_EXT_LNX, fileExtLNX, fileExtLNXgz, guiPanel, gbc);
+		addFields(10, Resources.DROID64_SETTINGS_EXT_D90, fileExtD90, fileExtD90gz, guiPanel, gbc);
+		addFields(11, Resources.DROID64_SETTINGS_EXT_T64, fileExtT64, fileExtT64gz, guiPanel, gbc);
+		addFields(12, Resources.DROID64_SETTINGS_EXT_LNX, fileExtLNX, fileExtLNXgz, guiPanel, gbc);
+		addFields(13, Resources.DROID64_SETTINGS_EXT_ADF, fileExtADF, fileExtADFgz, guiPanel, gbc);
+		addFields(14, Resources.DROID64_SETTINGS_EXT_RDSK, fileExtRDSK, fileExtRDSKgz, guiPanel, gbc);
 
-		GuiHelper.addToGridBag(0, 12, 1.0, 0.8, 3, gbc, guiPanel, new JPanel());
+		GuiHelper.addToGridBag(0, 15, 1.0, 0.8, 3, gbc, guiPanel, new JPanel());
 		return guiPanel;
 	}
 
@@ -301,6 +328,65 @@ public class SettingsPanel extends JPanel {
 		return String.format("%d:%d,%d:%d", splits[0], splits[1], splits[2], splits[3]);
 	}
 
+	/** Put the size and position of the main window in the field. */
+	private void fetchWindowSize() {
+		Dimension size = mainPanel.getParent().getSize();
+		Point location = mainPanel.getParent().getLocation();
+		String str = String.format("%d:%d,%d:%d", (int) size.getWidth(), (int) size.getHeight(),
+				(int) location.getX(), (int) location.getY());
+		winSizePosField.setText(str);
+	}
+
+	/**
+	 * A font setting: a field with the font, a check box for the bundled font, and a button to choose another font.
+	 * @param title the title of the font chooser
+	 * @param font the font, null for the bundled font
+	 * @param setFont sets the font
+	 * @param showFont true to show the font in the field
+	 * @param uncheckBundled true to clear the check box when a font is chosen, false to disable it
+	 */
+	private JPanel createFontPanel(String title, Supplier<Font> font, Consumer<Font> setFont, boolean showFont, boolean uncheckBundled) {
+		var field = new JTextField(OldParameter.getFontAsDisplayString(font.get()));
+		var bundled = new JCheckBox(Utility.EMPTY, font.get() == null);
+		field.setEditable(false);
+		var browse = new JButton(BROWSELABEL);
+		browse.addActionListener(event -> chooseFont(title, font, setFont, field, bundled, showFont, uncheckBundled));
+		bundled.addItemListener(event -> {
+			if (bundled.isSelected()) {
+				setFont.accept(null);
+				field.setText(Utility.EMPTY);
+			} else if (font.get() == null) {
+				bundled.setSelected(true);
+			}
+		});
+		var buttons = new JPanel(new BorderLayout());
+		buttons.add(bundled, BorderLayout.WEST);
+		buttons.add(browse, BorderLayout.EAST);
+		var panel = new JPanel(new BorderLayout());
+		panel.add(field, BorderLayout.CENTER);
+		panel.add(buttons, BorderLayout.EAST);
+		return panel;
+	}
+
+	private void chooseFont(String title, Supplier<Font> font, Consumer<Font> setFont, JTextField field, JCheckBox bundled,
+			boolean showFont, boolean uncheckBundled) {
+		var chosen = new FontChooser(mainPanel.getParent(), title).show(font.get());
+		if (chosen != null) {
+			setFont.accept(chosen);
+			field.setText(OldParameter.getFontAsDisplayString(chosen));
+			if (showFont) {
+				field.setFont(chosen);
+			}
+			if (uncheckBundled) {
+				bundled.setSelected(false);
+			} else {
+				bundled.setEnabled(false);
+			}
+		} else if (showFont) {
+			field.setFont(new JTextField().getFont());
+		}
+	}
+
 	/**
 	 * Setup panel with GUI settings
 	 *
@@ -315,6 +401,9 @@ public class SettingsPanel extends JPanel {
 		exitConfirmCheckBox.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_CONFIRMEXIT_TOOLTIP));
 		exitConfirmCheckBox.setSelected(Setting.ASK_QUIT.getBoolean());
 
+		overwriteConfirmCheckBox.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_CONFIRMOVERWRITE_TOOLTIP));
+		overwriteConfirmCheckBox.setSelected(Setting.ASK_OVERWRITE.getBoolean());
+
 		hideConsoleCheckBox.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_HIDECONSOLE_TOOLTIP));
 		hideConsoleCheckBox.setSelected(Setting.HIDECONSOLE.getBoolean());
 
@@ -323,7 +412,7 @@ public class SettingsPanel extends JPanel {
 		lookAndFeelBox.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_LOOKFEEL_TOOLTIP));
 		lookAndFeelBox.setEditable(false);
 		lookAndFeelBox.setSelectedIndex(0);
-		var laf=GuiHelper.getLookAndFeels().stream().filter(f->f.getClassName().equals(Setting.LOOK_AND_FEEL.getString())).findFirst().orElse(null);
+		var laf = GuiHelper.getLookAndFeels().stream().filter(f->f.getClassName().equals(Setting.LOOK_AND_FEEL.getString())).findFirst().orElse(null);
 		lookAndFeelBox.setSelectedItem(laf);
 
 		rowHeightSpinner.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_GRIDSPACING_TOOLTIP));
@@ -343,99 +432,12 @@ public class SettingsPanel extends JPanel {
 				event -> Setting.LOCAL_FONT_SIZE.set(Integer.parseInt(localFontSizeSpinner.getValue().toString())));
 
 		var getWinSizeButton = new JButton(Utility.getMessage(Resources.DROID64_SETTINGS_WINDOWSIZE_FETCH));
-		getWinSizeButton.addActionListener(ae -> {
-			Dimension size = mainPanel.getParent().getSize();
-			Point location = mainPanel.getParent().getLocation();
-			String str = String.format("%d:%d,%d:%d", (int) size.getWidth(), (int) size.getHeight(),
-					(int) location.getX(), (int) location.getY());
-			winSizePosField.setText(str);
-		});
-		// system font
-		var sysFontField = new JTextField(OldParameter.getFontAsDisplayString(sysFont));
-		var sysBundledFont = new JCheckBox(Utility.EMPTY, sysFont == null);
-		sysFontField.setEditable(false);
-		var browseSysFontButton = new JButton(BROWSELABEL);
-		browseSysFontButton.addActionListener(event -> {
-			Font font = new FontChooser(mainPanel.getParent(), "Select system font").show(sysFont);
-			if (font != null) {
-				sysFont = font;
-				sysFontField.setText(OldParameter.getFontAsDisplayString(font));
-				sysBundledFont.setEnabled(false);
-			}
-		});
-		sysBundledFont.addItemListener(event -> {
-			if (sysBundledFont.isSelected()) {
-				sysFont = null;
-				sysFontField.setText(Utility.EMPTY);
-			} else if (sysFont == null) {
-				sysBundledFont.setSelected(true);
-			}
-		});
-
-		// system font
-		var consoleFontField = new JTextField(OldParameter.getFontAsDisplayString(consoleFont));
-		var consoleBundledFont = new JCheckBox(Utility.EMPTY, consoleFont == null);
-		consoleFontField.setEditable(false);
-		var browseConsoleFontButton = new JButton(BROWSELABEL);
-		browseConsoleFontButton.addActionListener(event -> {
-			Font font = new FontChooser(mainPanel.getParent(), "Select console font").show(consoleFont);
-			if (font != null) {
-				consoleFont = font;
-				consoleFontField.setText(OldParameter.getFontAsDisplayString(font));
-				consoleBundledFont.setEnabled(false);
-			}
-		});
-		consoleBundledFont.addItemListener(event -> {
-			if (consoleBundledFont.isSelected()) {
-				consoleFont = null;
-				consoleFontField.setText(Utility.EMPTY);
-			} else if (consoleFont == null) {
-				consoleBundledFont.setSelected(true);
-			}
-		});
-
-		// commodore font
-		var cbmFontField = new JTextField(OldParameter.getFontAsDisplayString(cbmFont));
-		var cbmBundledFont = new JCheckBox(Utility.EMPTY, cbmFont == null);
-		cbmFontField.setEditable(false);
-		var browseCbmFontButton = new JButton(BROWSELABEL);
-		browseCbmFontButton.addActionListener(event -> {
-			var font = new FontChooser(mainPanel.getParent(), "Select Commodore font").show(cbmFont);
-			if (font != null) {
-				cbmFont = font;
-				cbmFontField.setText(OldParameter.getFontAsDisplayString(font));
-				cbmBundledFont.setSelected(false);
-			}
-		});
-		cbmBundledFont.addItemListener(event -> {
-			if (cbmBundledFont.isSelected()) {
-				cbmFont = null;
-				cbmFontField.setText(Utility.EMPTY);
-			} else if (cbmFont == null) {
-				cbmBundledFont.setSelected(true);
-			}
-		});
-		// font panels
-		var sysFontPanelButtons = new JPanel(new BorderLayout());
-		sysFontPanelButtons.add(sysBundledFont, BorderLayout.WEST);
-		sysFontPanelButtons.add(browseSysFontButton, BorderLayout.EAST);
-		var sysFontFilePanel = new JPanel(new BorderLayout());
-		sysFontFilePanel.add(sysFontField, BorderLayout.CENTER);
-		sysFontFilePanel.add(sysFontPanelButtons, BorderLayout.EAST);
-
-		var consoleFontPanelButtons = new JPanel(new BorderLayout());
-		consoleFontPanelButtons.add(consoleBundledFont, BorderLayout.WEST);
-		consoleFontPanelButtons.add(browseConsoleFontButton, BorderLayout.EAST);
-		var consoleFontFilePanel = new JPanel(new BorderLayout());
-		consoleFontFilePanel.add(consoleFontField, BorderLayout.CENTER);
-		consoleFontFilePanel.add(consoleFontPanelButtons, BorderLayout.EAST);
-
-		var cbmFontPanelButtons = new JPanel(new BorderLayout());
-		cbmFontPanelButtons.add(cbmBundledFont, BorderLayout.WEST);
-		cbmFontPanelButtons.add(browseCbmFontButton, BorderLayout.EAST);
-		var cbmFontFilePanel = new JPanel(new BorderLayout());
-		cbmFontFilePanel.add(cbmFontField, BorderLayout.CENTER);
-		cbmFontFilePanel.add(cbmFontPanelButtons, BorderLayout.EAST);
+		getWinSizeButton.addActionListener(ae -> fetchWindowSize());
+		var sysFontFilePanel = createFontPanel("Select system font", () -> sysFont, f -> sysFont = f, false, false);
+		var consoleFontFilePanel = createFontPanel("Select console font", () -> consoleFont, f -> consoleFont = f, false, false);
+		// The ADF font is shown in its field
+		var adfFontFilePanel = createFontPanel("Select ADF font", () -> adfFont, f -> adfFont = f, true, false);
+		var cbmFontFilePanel = createFontPanel("Select Commodore font", () -> cbmFont, f -> cbmFont = f, false, true);
 
 		var winSizePanel = new JPanel(new BorderLayout());
 		winSizePanel.add(winSizePosField, BorderLayout.CENTER);
@@ -451,6 +453,7 @@ public class SettingsPanel extends JPanel {
 
 		var checkboxPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		checkboxPanel.add(exitConfirmCheckBox);
+		checkboxPanel.add(overwriteConfirmCheckBox);
 		checkboxPanel.add(hideConsoleCheckBox);
 		checkboxPanel.add(bookmarkBarCheckBox);
 
@@ -474,7 +477,8 @@ public class SettingsPanel extends JPanel {
 		addField(7, Resources.DROID64_SETTINGS_SYSFONT, sysFontFilePanel, guiPanel, gbc);
 		addField(8, Resources.DROID64_SETTINGS_CBMFONT, cbmFontFilePanel, guiPanel, gbc);
 		addField(9, Resources.DROID64_SETTINGS_CONSOLEFONT, consoleFontFilePanel, guiPanel, gbc);
-		GuiHelper.addToGridBag(0, 10, 0.5, 0.8, 3, gbc, guiPanel, new JPanel());
+		addField(10, Resources.DROID64_SETTINGS_ADFFONT, adfFontFilePanel, guiPanel, gbc);
+		GuiHelper.addToGridBag(0, 11, 0.5, 0.8, 3, gbc, guiPanel, new JPanel());
 		return guiPanel;
 	}
 
@@ -484,8 +488,9 @@ public class SettingsPanel extends JPanel {
 		GuiHelper.addToGridBag(2, row, 0.0, 0.0, 1, gbc, panel, new JPanel());
 	}
 
-	private void copyValuesToSettings(final MainPanel mainPanel) {
+	void copyValuesToSettings(final MainPanel mainPanel) {
 		Setting.ASK_QUIT.set(exitConfirmCheckBox.isSelected());
+		Setting.ASK_OVERWRITE.set(overwriteConfirmCheckBox.isSelected());
 		Setting.BOOKMARK_BAR.set(bookmarkBarCheckBox.isSelected());
 		Setting.HIDECONSOLE.set(hideConsoleCheckBox.isSelected());
 		Setting.COLOUR.set(colourBox.getSelectedIndex());
@@ -511,6 +516,8 @@ public class SettingsPanel extends JPanel {
 		Setting.DIR_FG.set(colorFgButton.getForeground());
 		Setting.DIR_CPM_BG.set(colorCpmBgButton.getBackground());
 		Setting.DIR_CPM_FG.set(colorCpmFgButton.getForeground());
+		Setting.DIR_AMIGA_BG.set(colorAmigaBgButton.getBackground());
+		Setting.DIR_AMIGA_FG.set(colorAmigaFgButton.getForeground());
 		Setting.DIR_LOCAL_BG.set(colorLocalBgButton.getBackground());
 		Setting.DIR_LOCAL_FG.set(colorLocalFgButton.getForeground());
 
@@ -522,8 +529,11 @@ public class SettingsPanel extends JPanel {
 		Setting.FILE_EXT_D81.set(fileExtD81.getText());
 		Setting.FILE_EXT_D82.set(fileExtD82.getText());
 		Setting.FILE_EXT_D88.set(fileExtD88.getText());
+		Setting.FILE_EXT_D90.set(fileExtD90.getText());
 		Setting.FILE_EXT_LNX.set(fileExtLNX.getText());
 		Setting.FILE_EXT_T64.set(fileExtT64.getText());
+		Setting.FILE_EXT_ADF.set(fileExtADF.getText());
+		Setting.FILE_EXT_RDSK.set(fileExtRDSK.getText());
 
 		Setting.FILE_EXT_D64_GZ.set(fileExtD64gz.getText());
 		Setting.FILE_EXT_D67_GZ.set(fileExtD67gz.getText());
@@ -532,8 +542,11 @@ public class SettingsPanel extends JPanel {
 		Setting.FILE_EXT_D81_GZ.set(fileExtD81gz.getText());
 		Setting.FILE_EXT_D82_GZ.set(fileExtD82gz.getText());
 		Setting.FILE_EXT_D88_GZ.set(fileExtD88gz.getText());
+		Setting.FILE_EXT_D90_GZ.set(fileExtD90gz.getText());
 		Setting.FILE_EXT_LNX_GZ.set(fileExtLNXgz.getText());
 		Setting.FILE_EXT_T64_GZ.set(fileExtT64gz.getText());
+		Setting.FILE_EXT_ADF_GZ.set(fileExtADFgz.getText());
+		Setting.FILE_EXT_RDSK_GZ.set(fileExtRDSKgz.getText());
 
 		try {
 			Setting.MAX_ROWS.set(Integer.parseInt(maxRows.getText()));
@@ -582,6 +595,7 @@ public class SettingsPanel extends JPanel {
 
 		setupColorButton(Setting.DIR_FG, Setting.DIR_BG, colorFgButton, colorBgButton);
 		setupColorButton(Setting.DIR_CPM_FG, Setting.DIR_CPM_BG, colorCpmFgButton, colorCpmBgButton);
+		setupColorButton(Setting.DIR_AMIGA_FG, Setting.DIR_AMIGA_BG, colorAmigaFgButton, colorAmigaBgButton);
 		setupColorButton(Setting.DIR_LOCAL_FG, Setting.DIR_LOCAL_BG, colorLocalFgButton, colorLocalBgButton);
 
 		var colorActiveBorderButton = new JButton(Utility.getMessage(Resources.DROID64_SETTINGS_COLOR_ACTIVE));
@@ -611,11 +625,12 @@ public class SettingsPanel extends JPanel {
 		addFields(1, Utility.EMPTY, colorResetButton, new JPanel(), colorPanel, gbc);
 		addFields(2, Resources.DROID64_SETTINGS_COLOR_CBM, colorFgButton, colorBgButton, colorPanel, gbc);
 		addFields(3, Resources.DROID64_SETTINGS_COLOR_CPM, colorCpmFgButton, colorCpmBgButton, colorPanel, gbc);
-		addFields(4, Resources.DROID64_SETTINGS_COLOR_LOCAL, colorLocalFgButton, colorLocalBgButton, colorPanel, gbc);
-		addFields(5, Resources.DROID64_SETTINGS_COLOR_BORDER, colorActiveBorderButton, colorInactiveBorderButton,
+		addFields(4, Resources.DROID64_SETTINGS_COLOR_AMIGA, colorAmigaFgButton, colorAmigaBgButton, colorPanel, gbc);
+		addFields(5, Resources.DROID64_SETTINGS_COLOR_LOCAL, colorLocalFgButton, colorLocalBgButton, colorPanel, gbc);
+		addFields(6, Resources.DROID64_SETTINGS_COLOR_BORDER, colorActiveBorderButton, colorInactiveBorderButton,
 				colorPanel, gbc);
 
-		GuiHelper.addToGridBag(0, 6, 0.5, 0.8, 3, gbc, colorPanel, new JPanel());
+		GuiHelper.addToGridBag(0, 7, 0.5, 0.8, 3, gbc, colorPanel, new JPanel());
 		return colorPanel;
 	}
 
@@ -625,8 +640,10 @@ public class SettingsPanel extends JPanel {
 		Setting.DIR_FG.reset();
 		Setting.DIR_LOCAL_BG.reset();
 		Setting.DIR_LOCAL_FG.reset();
+		Setting.DIR_CPM_BG.reset();
 		Setting.DIR_CPM_FG.reset();
-		Setting.DIR_CPM_FG.reset();
+		Setting.DIR_AMIGA_BG.reset();
+		Setting.DIR_AMIGA_FG.reset();
 		Setting.BORDER_ACTIVE.reset();
 		Setting.BORDER_INACTIVE.reset();
 
@@ -642,6 +659,10 @@ public class SettingsPanel extends JPanel {
 		colorCpmFgButton.setBackground(Setting.DIR_CPM_BG.getColor());
 		colorCpmBgButton.setForeground(Setting.DIR_CPM_FG.getColor());
 		colorCpmBgButton.setBackground(Setting.DIR_CPM_BG.getColor());
+		colorAmigaFgButton.setForeground(Setting.DIR_AMIGA_FG.getColor());
+		colorAmigaFgButton.setBackground(Setting.DIR_AMIGA_BG.getColor());
+		colorAmigaBgButton.setForeground(Setting.DIR_AMIGA_FG.getColor());
+		colorAmigaBgButton.setBackground(Setting.DIR_AMIGA_BG.getColor());
 
 		colorActiveBorder.setBorder(BorderFactory.createLineBorder(Setting.BORDER_ACTIVE.getColor()));
 		colorInactiveBorder.setBorder(BorderFactory.createLineBorder(Setting.BORDER_INACTIVE.getColor()));
@@ -659,6 +680,9 @@ public class SettingsPanel extends JPanel {
 
 		useJdbcCheckBox.setSelected(Setting.USE_DB.getBoolean());
 		var testConnectionButton = new JButton(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_TEST));
+		var h2Button = new JButton(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2));
+		h2Button.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_TOOLTIP));
+		h2Button.addActionListener(ae -> setupH2Database());
 		status.setFont(new Font("Verdana", Font.PLAIN, status.getFont().getSize()));
 		status.setLineWrap(true);
 		status.setWrapStyleWord(true);
@@ -671,6 +695,7 @@ public class SettingsPanel extends JPanel {
 			jdbcPassword.setEnabled(enabled);
 			maxRows.setEnabled(enabled);
 			testConnectionButton.setEnabled(enabled);
+			h2Button.setEnabled(enabled);
 		});
 
 		testConnectionButton.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_TEST_TOOLTIP));
@@ -687,6 +712,7 @@ public class SettingsPanel extends JPanel {
 		jdbcPassword.setEnabled(jdbcEnabled);
 		maxRows.setEnabled(jdbcEnabled);
 		testConnectionButton.setEnabled(jdbcEnabled);
+		h2Button.setEnabled(jdbcEnabled);
 
 		limitTypeBox.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_LIMIT_TOOLTIP));
 		limitTypeBox.setEditable(false);
@@ -695,7 +721,24 @@ public class SettingsPanel extends JPanel {
 				? Setting.JDBC_LIMIT_TYPE.getInteger()
 				: 0);
 
-		excludeImageFiles.setToolTipText(Utility.getResource(Resources.DROID64_SETTINGS_EXCLUDE_IMAGE_FILES_TOOLTIP));
+		excludeImageFiles.setToolTipText(Utility.getMessage(Resources.DROID64_SETTINGS_EXCLUDE_IMAGE_FILES_TOOLTIP));
+
+		jdbcDriver.getDocument().addDocumentListener(new DocumentListener() {
+			@Override
+			public void insertUpdate(DocumentEvent e) {
+				jdbcDriverChanged();
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				jdbcDriverChanged();
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent e) {
+				jdbcDriverChanged();
+			}
+		});
 
 		var jdbcDriverBrowse = new JButton(BROWSELABEL);
 		jdbcDriverBrowse.setEnabled(!jdbcDriverClasses.isEmpty());
@@ -721,6 +764,7 @@ public class SettingsPanel extends JPanel {
 		messageTextArea.setCaretPosition(0);
 
 		var buttonPanel = new JPanel();
+		buttonPanel.add(h2Button);
 		buttonPanel.add(viewSqlButton);
 		buttonPanel.add(testConnectionButton);
 		buttonPanel.add(new JPanel());
@@ -752,6 +796,104 @@ public class SettingsPanel extends JPanel {
 		GuiHelper.addToGridBag(1, 10, 0.5, 0.9, 1, gbc, dbPanel, new JScrollPane(messageTextArea));
 
 		return dbPanel;
+	}
+
+	/**
+	 * Ask for an H2 database file, fill in its settings, and open it,
+	 * which makes the database file and its tables if they are missing.
+	 * The settings are saved when the dialog is closed with OK.
+	 * The button is only enabled when Use database is selected.
+	 */
+	private void setupH2Database() {
+		var file = chooseH2File();
+		if (file == null) {
+			return;
+		}
+		var database = DaoFactoryImpl.getH2Database(file.toPath());
+		if (database.toString().indexOf(';') >= 0) {
+			status.setText(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_BADPATH, database));
+			return;
+		}
+		var dbFile = DaoFactoryImpl.getH2File(database);
+		if (Files.exists(dbFile)) {
+			var options = new String[] { OverwriteQuestion.OVERWRITE, OverwriteQuestion.CANCEL };
+			int choice = JOptionPane.showOptionDialog(this,
+					Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_EXISTS, dbFile),
+					DroiD64.PROGNAME + " - " + Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2),
+					JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options,
+					OverwriteQuestion.CANCEL);
+			if (choice != 0) {
+				status.setText(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_CANCELLED));
+				return;
+			}
+			try {
+				DaoFactoryImpl.deleteH2Database(database);
+			} catch (IOException e) {
+				status.setText(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_DELETE_FAILED, dbFile,
+						e.getMessage()));
+				return;
+			}
+		}
+		jdbcDriver.setText(DaoFactoryImpl.H2_DRIVER);
+		jdbcUrl.setText(DaoFactoryImpl.getH2FileUrl(database));
+		jdbcUrl.setCaretPosition(0);
+		jdbcUser.setText(DaoFactoryImpl.H2_DATABASE_NAME);
+		jdbcPassword.setText(Utility.EMPTY);
+		limitTypeBox.setSelectedIndex(0);
+		var errStr = DaoFactoryImpl.testConnection(jdbcDriver.getText(), jdbcUrl.getText(), jdbcUser.getText(),
+				Utility.EMPTY);
+		status.setText("OK".equals(errStr)
+				? Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_DONE, dbFile)
+				: errStr);
+	}
+
+	/**
+	 * Ask where to save an H2 database file. It starts with the database in the connection URL,
+	 * if it is an H2 file database, else droid64.mv.db in the current folder.
+	 * @return the chosen file, with the .mv.db extension, or null if cancelled
+	 */
+	private File chooseH2File() {
+		var current = DaoFactoryImpl.getH2DatabaseOfUrl(jdbcUrl.getText())
+				.orElseGet(() -> Paths.get(DaoFactoryImpl.H2_DATABASE_NAME).toAbsolutePath());
+		var chooser = new JFileChooser(current.getParent() != null && Files.isDirectory(current.getParent())
+				? current.getParent().toFile()
+				: Paths.get(Utility.EMPTY).toAbsolutePath().toFile());
+		chooser.setDialogTitle(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_CHOOSE));
+		chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+		chooser.setMultiSelectionEnabled(false);
+		chooser.setFileFilter(new FileFilter() {
+			@Override
+			public boolean accept(File f) {
+				return f.isDirectory() || f.getName().toLowerCase().endsWith(DaoFactoryImpl.H2_FILE_EXTENSION);
+			}
+
+			@Override
+			public String getDescription() {
+				return Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_H2_FILTER);
+			}
+		});
+		chooser.setSelectedFile(new File(chooser.getCurrentDirectory(),
+				current.getFileName() + DaoFactoryImpl.H2_FILE_EXTENSION));
+		if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
+			return null;
+		}
+		var file = chooser.getSelectedFile();
+		return file.getName().toLowerCase().endsWith(DaoFactoryImpl.H2_FILE_EXTENSION) ? file
+				: new File(file.getParentFile(), file.getName() + DaoFactoryImpl.H2_FILE_EXTENSION);
+	}
+
+	/**
+	 * When the driver is a known one and the connection URL is not for it,
+	 * set the URL and limit type which fit the driver.
+	 */
+	private void jdbcDriverChanged() {
+		var driver = jdbcDriver.getText();
+		DaoFactoryImpl.getDriverDefaults(driver).filter(d -> !d.fits(jdbcUrl.getText())).ifPresent(d -> {
+			jdbcUrl.setText(d.getUrl());
+			jdbcUrl.setCaretPosition(0);
+			limitTypeBox.setSelectedIndex(d.getLimitType());
+			status.setText(Utility.getMessage(Resources.DROID64_SETTINGS_JDBC_URL_CHANGED, driver.trim()));
+		});
 	}
 
 	private void browseJdbcDrivers() {

@@ -38,6 +38,7 @@ public class Resources {
 	// Menues
 	public static final String DROID64_MENU_DISK_1 = "droid64.menu.disk.1";
 	public static final String DROID64_MENU_DISK_2 = "droid64.menu.disk.2";
+	public static final String DROID64_MENU_DISK_COMPARE = "droid64.menu.disk.compare";
 	public static final String DROID64_MENU_DISK_COPYFILE = "droid64.menu.disk.copyfile";
 	public static final String DROID64_MENU_DISK_DELETEFILE = "droid64.menu.disk.deletefile";
 	public static final String DROID64_MENU_DISK_LOAD = "droid64.menu.disk.load";
@@ -48,6 +49,7 @@ public class Resources {
 	public static final String DROID64_MENU_DISK_RENAMEDISK = "droid64.menu.disk.renamedisk";
 	public static final String DROID64_MENU_DISK_RENAMEFILE = "droid64.menu.disk.renamefile";
 	public static final String DROID64_MENU_DISK_RELOAD = "droid64.menu.disk.reload";
+	public static final String DROID64_MENU_DISK_OPENAS = "droid64.menu.disk.openas";
 	public static final String DROID64_MENU_DISK_SHOWBAM = "droid64.menu.disk.showbam";
 	public static final String DROID64_MENU_DISK_UNLOAD = "droid64.menu.disk.unload";
 	public static final String DROID64_MENU_DISK_VIEWBASIC = "droid64.menu.disk.viewbasic";
@@ -60,11 +62,11 @@ public class Resources {
 	public static final String DROID64_MENU_HELP_CONTACT_MSG = "droid64.menu.help.contact.msg";
 	public static final String DROID64_MENU_HELP_MANUAL = "droid64.menu.help.manual";
 	public static final String DROID64_MENU_HELP_RELEASENOTES = "droid64.menu.help.releasenotes";
-	public static final String DROID64_MENU_HELP_TODO = "droid64.menu.help.todo";
 	public static final String DROID64_MENU_PROGRAM = "droid64.menu.program";
 	public static final String DROID64_MENU_PROGRAM_CLEARCONSOLE = "droid64.menu.program.clearconsole";
 	public static final String DROID64_MENU_PROGRAM_EXIT = "droid64.menu.program.exit";
 	public static final String DROID64_MENU_PROGRAM_SAVECONSOLE = "droid64.menu.program.saveconsole";
+	public static final String DROID64_MENU_PROGRAM_COPYCONSOLE = "droid64.menu.program.copyconsole";
 	public static final String DROID64_MENU_PROGRAM_SETTINGS = "droid64.menu.program.settings";
 	public static final String DROID64_MENU_SEARCH = "droid64.menu.search";
 	// BAM
@@ -115,8 +117,13 @@ public class Resources {
 	public static final String DROID64_SETTINGS_EXT_D81 = "droid64.settings.ext.d81";
 	public static final String DROID64_SETTINGS_EXT_D82 = "droid64.settings.ext.d82";
 	public static final String DROID64_SETTINGS_EXT_D88 = "droid64.settings.ext.d88";
+	public static final String DROID64_SETTINGS_EXT_D90 = "droid64.settings.ext.d90";
 	public static final String DROID64_SETTINGS_EXT_T64 = "droid64.settings.ext.t64";
 	public static final String DROID64_SETTINGS_EXT_LNX = "droid64.settings.ext.lnx";
+	public static final String DROID64_SETTINGS_EXT_ADF = "droid64.settings.ext.adf";
+	public static final String DROID64_SETTINGS_EXT_RDSK = "droid64.settings.ext.rdsk";
+	public static final String DROID64_SETTINGS_CONFIRMOVERWRITE = "droid64.settings.confirmoverwrite";
+	public static final String DROID64_SETTINGS_CONFIRMOVERWRITE_TOOLTIP = "droid64.settings.confirmoverwrite.tooltip";
 	public static final String DROID64_SETTINGS_CONFIRMEXIT = "droid64.settings.confirmexit";
 	public static final String DROID64_SETTINGS_CONFIRMEXIT_TOOLTIP = "droid64.settings.confirmexit.tooltip";
 	public static final String DROID64_SETTINGS_HIDECONSOLE = "droid64.settings.hideconsole";
@@ -133,6 +140,7 @@ public class Resources {
 	public static final String DROID64_SETTINGS_WINDOWSIZE = "droid64.settings.windowsize";
 	public static final String DROID64_SETTINGS_WINDOWSIZE_FETCH = "droid64.settings.windowsize.fetch";
 	public static final String DROID64_SETTINGS_CBMFONT = "droid64.settings.cbmfont";
+	public static final String DROID64_SETTINGS_ADFFONT = "droid64.settings.adffont";
 	public static final String DROID64_SETTINGS_SYSFONT = "droid64.settings.sysfont";
 	public static final String DROID64_SETTINGS_CONSOLEFONT = "droid64.settings.consolefont";
 	public static final String DROID64_SETTINGS_EXE_CHOOSE = "droid64.settings.exe.choose";
@@ -154,6 +162,16 @@ public class Resources {
 	public static final String DROID64_SETTINGS_JDBC_LIMIT_TOOLTIP = "droid64.settings.jdbc.limit.tooltip";
 	public static final String DROID64_SETTINGS_JDBC_STATUS = "droid64.settings.jdbc.status";
 	public static final String DROID64_SETTINGS_JDBC_SQL = "droid64.settings.jdbc.sql";
+	public static final String DROID64_SETTINGS_JDBC_URL_CHANGED = "droid64.settings.jdbc.url.changed";
+	public static final String DROID64_SETTINGS_JDBC_H2 = "droid64.settings.jdbc.h2";
+	public static final String DROID64_SETTINGS_JDBC_H2_TOOLTIP = "droid64.settings.jdbc.h2.tooltip";
+	public static final String DROID64_SETTINGS_JDBC_H2_DONE = "droid64.settings.jdbc.h2.done";
+	public static final String DROID64_SETTINGS_JDBC_H2_CHOOSE = "droid64.settings.jdbc.h2.choose";
+	public static final String DROID64_SETTINGS_JDBC_H2_FILTER = "droid64.settings.jdbc.h2.filter";
+	public static final String DROID64_SETTINGS_JDBC_H2_EXISTS = "droid64.settings.jdbc.h2.exists";
+	public static final String DROID64_SETTINGS_JDBC_H2_CANCELLED = "droid64.settings.jdbc.h2.cancelled";
+	public static final String DROID64_SETTINGS_JDBC_H2_DELETE_FAILED = "droid64.settings.jdbc.h2.deletefailed";
+	public static final String DROID64_SETTINGS_JDBC_H2_BADPATH = "droid64.settings.jdbc.h2.badpath";
 	public static final String DROID64_SETTINGS_JDBC_TEST = "droid64.settings.jdbc.test";
 	public static final String DROID64_SETTINGS_JDBC_TEST_TOOLTIP = "droid64.settings.jdbc.test.tooltip";
 	public static final String DROID64_SETTINGS_JDBC_USEDB = "droid64.settings.jdbc.usedb";
@@ -165,6 +183,7 @@ public class Resources {
 	public static final String DROID64_SETTINGS_COLOR_THEME = "droid64.settings.color.theme";
 	public static final String DROID64_SETTINGS_COLOR_CBM = "droid64.settings.color.cbm";
 	public static final String DROID64_SETTINGS_COLOR_CPM = "droid64.settings.color.cpm";
+	public static final String DROID64_SETTINGS_COLOR_AMIGA = "droid64.settings.color.amiga";
 	public static final String DROID64_SETTINGS_COLOR_LOCAL = "droid64.settings.color.local";
 	// Search dialog
 	public static final String DROID64_SEARCH_SEARCH = "droid64.search.search";
@@ -180,10 +199,6 @@ public class Resources {
 	public static final String DROID64_SEARCH_IMAGEFILE = "droid64.search.imagefile";
 	public static final String DROID64_SEARCH_HOSTNAME = "droid64.search.hostname";
 	//
-	public static final String DROID64_BUGS_INGRESS = "droid64.bugsframe.ingress";
-	public static final String DROID64_BUGS_BUGS = "droid64.bugsframe.bugs";
-	public static final String DROID64_BUGS_TODO = "droid64.bugsframe.todo";
-	public static final String DROID64_BUGS_OK = "droid64.bugsframe.ok";
 	//
 	public static final String DROID64_BAM_SAVE = "droid64.bam.save";
 	public static final String DROID64_BAM_SAVE_TOOLTIP = "droid64.bam.save.tooltip";
@@ -197,5 +212,4 @@ public class Resources {
 	public static final String DROID64_BAM_SECTOR = "droid64.bam.sector";
 	public static final String DROID64_SETTINGS_EXCLUDE_IMAGE_FILES = "droid64.exclude_image_files";
 	public static final String DROID64_SETTINGS_EXCLUDE_IMAGE_FILES_TOOLTIP = "droid64.exclude_image_files.tooltip";
-
 }

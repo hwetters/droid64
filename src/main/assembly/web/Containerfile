@@ -1,0 +1,13 @@
+# The DroiD64 web services in Tomcat, for podman and docker. droid64-web.sh and droid64-web.bat build and run it,
+# or by hand, in this folder:
+#   podman build -t droid64-web .
+#   podman run -d --rm --name droid64-web -p 8080:8080 droid64-web
+# The services are then on http://localhost:8080/droid64/
+FROM docker.io/library/tomcat:10.1-jre21
+
+COPY droid64.war /usr/local/tomcat/webapps/droid64.war
+
+# The largest Java heap. Large disk images, like Amiga hard disks, need more: podman run -e CATALINA_OPTS=-Xmx4g ...
+ENV CATALINA_OPTS=-Xmx1g
+
+EXPOSE 8080

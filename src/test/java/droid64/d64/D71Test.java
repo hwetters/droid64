@@ -3,30 +3,67 @@ package droid64.d64;
 import java.io.File;
 import java.util.ArrayList;
 
-import javax.swing.JTextArea;
-
 import org.junit.Assert;
 import org.junit.Test;
 
-import droid64.gui.ConsoleStream;
+import droid64.gui.StringOutputStream;
 
 public class D71Test extends DiskImageBaseTest {
+
+	@Test
+	public void testFirstBlockOnTrackWithWrongFreeCounter() throws Exception {
+		var console = new StringOutputStream();
+		var file = java.io.File.createTempFile("wrongbam", ".d71");
+		file.deleteOnExit();
+		Assert.assertTrue(DiskImageType.D71.getInstance(console).saveNewImage(file, "WRONG BAM", "01"));
+		var d71 = (D71) DiskImage.getDiskImage(file, console);
+		d71.readBAM();
+		d71.readDirectory();
+		// Track 17, next to the directory, is where the first block goes. All its sectors are used, but its
+		// free counter in the BAM still says they are free.
+		int counter = d71.getSectorOffset(D71.BAM_TRACK_1, D71.BAM_SECT) + 17 * 4;
+		int free = d71.getCbmDiskValue(counter);
+		for (int s = 0; s < d71.getMaxSectors(17); s++) {
+			d71.markSectorUsed(17, s);
+		}
+		d71.setCbmDiskValue(counter, free);
+		d71.readBAM();
+
+		var data = new byte[1000];
+		new java.util.Random(17).nextBytes(data);
+		var cbmFile = new CbmFile();
+		cbmFile.setName("SAVED");
+		cbmFile.setNameAsBytes("SAVED".getBytes());
+		cbmFile.setFileType(FileType.PRG);
+		Assert.assertTrue("saved", d71.saveFile(cbmFile, false, data));
+		Assert.assertTrue(d71.save());
+
+		var reread = DiskImage.getDiskImage(file, console);
+		reread.readBAM();
+		reread.readDirectory();
+		Assert.assertEquals("the directory is intact", 1, reread.getFilesUsedCount());
+		Assert.assertEquals("SAVED", reread.getCbmFile(0).getName());
+		Assert.assertNotEquals("not on the full track", 17, reread.getCbmFile(0).getTrack());
+		Assert.assertArrayEquals("data", data, reread.getFileData(0));
+	}
 
 	@Override
 	@Test
 	public void testToString() {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		Assert.assertFalse(new D71(DiskImageType.D71, consoleStream).toString().isEmpty());
 	}
 
 	@Override
 	@Test
 	public void testBlankNewImage() throws Exception {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		File imgFile = getTempFile(".d71");
-		D71 d71 = new D71(DiskImageType.D71, consoleStream);
+		var d71 = new D71(DiskImageType.D71, consoleStream);
 		new D71(DiskImageType.D71, d71.cbmDisk, consoleStream);
-		Assert.assertTrue(d71.equals(d71));
+		// The same object, through another variable
+		var same = d71;
+		Assert.assertEquals(same, d71);
 		Assert.assertTrue("Create D71 image ", d71.saveNewImage(imgFile, "D71 UNIT TEST", "00D71"));
 		d71.readDirectory();
 		d71.readBAM();
@@ -45,9 +82,9 @@ public class D71Test extends DiskImageBaseTest {
 	@Override
 	@Test
 	public void testImportExportSizes() throws Exception {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		File imgFile = getTempFile(".d71");
-		D71 img = new D71(DiskImageType.D71, consoleStream);
+		var img = new D71(DiskImageType.D71, consoleStream);
 		Assert.assertTrue("Create D71 image ", img.saveNewImage(imgFile, "D71 UNIT TEST", "00D71"));
 		for (int i = 0; i < TEST_FILE_SIZE_MAX; i++) {
 			importExportFile(img, 1, i, true);
@@ -57,29 +94,29 @@ public class D71Test extends DiskImageBaseTest {
 	@Override
 	@Test
 	public void testImportExportNumFiles() throws Exception {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		File imgFile = getTempFile(".d71");
-		D71 img = new D71(DiskImageType.D71, consoleStream);
+		var img = new D71(DiskImageType.D71, consoleStream);
 		Assert.assertTrue("Create D71 image ", img.saveNewImage(imgFile, "D71 UNIT TEST", "00D71"));
 		importExportNumfiles(img, imgFile, D71.FILE_NUMBER_LIMIT, 1328);
 	}
 
 	@Test(expected=CbmException.class)
 	public void testGetFileData_BadFileNumFail() throws CbmException {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		new D71(DiskImageType.D71, consoleStream).getFileData(Integer.MAX_VALUE);
 	}
 
 	@Test(expected=CbmException.class)
 	public void testReadPartition_Fail() throws CbmException {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		new D71(DiskImageType.D71, consoleStream).readPartition(1, 1, 2);
 	}
 
 	@Test
 	public void testTrackOffsetTable() {
-		var consoleStream = new ConsoleStream(new JTextArea());
-		D71 img = new D71(DiskImageType.D71, consoleStream);
+		var consoleStream = new StringOutputStream();
+		var img = new D71(DiskImageType.D71, consoleStream);
 		int secIn = 0;
 		int offset = 0;
 		for (int trk = img.getFirstTrack(); trk < img.getTrackCount()+img.getFirstTrack(); trk++) {

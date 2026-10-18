@@ -39,9 +39,9 @@ public class BookmarkPanel extends JPanel {
 
 	private final Component parentComponent;
 	private final Bookmark bookmark;
-	private final transient ConsoleStream consoleStream;
+	private final transient StringOutputStream consoleStream;
 
-	public BookmarkPanel(Component parentComponent, Bookmark bookmark, ConsoleStream consoleStream) {
+	public BookmarkPanel(Component parentComponent, Bookmark bookmark, StringOutputStream consoleStream) {
 		this.consoleStream = consoleStream;
 		this.parentComponent = parentComponent;
 		this.bookmark = bookmark;

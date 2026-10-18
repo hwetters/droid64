@@ -10,7 +10,7 @@ public class LimitLengthDocumentTest {
 
 	@Test
 	public void test() throws BadLocationException {
-		LimitLengthDocument doc = new LimitLengthDocument(5, "text");
+		var doc = new LimitLengthDocument(5, "text");
 		doc.insertString(4, "STR", new SimpleAttributeSet());
 		doc.insertString(4, null, new SimpleAttributeSet());
 		doc.setText("TEST");

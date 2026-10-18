@@ -17,7 +17,14 @@ public abstract class HexTableModel extends AbstractTableModel {
 	private int length = 0;
 	private boolean dirty;
 	private boolean readOnly = true;
+	/** True when the text column shows PETSCII in the C64 font, false for ASCII */
+	private boolean petscii = false;
 
+	/**
+	 * Load model with bytes
+	 * @param data
+	 * @param length
+	 */
 	public void loadData(byte[] data, int length) {
 		this.data = data;
 		this.length = data != null ? Math.min(data.length, length) : 0;
@@ -90,6 +97,11 @@ public abstract class HexTableModel extends AbstractTableModel {
 		return !readOnly && col > 0 && col <= BYTES_PER_ROW && row != -1;
 	}
 
+	/**
+	 * Set a value
+	 * @param pos
+	 * @param value
+	 */
 	public abstract void setValue(int pos, int value);
 
 	@Override
@@ -103,6 +115,34 @@ public abstract class HexTableModel extends AbstractTableModel {
 		}
 	}
 
+	/**
+	 * Set a byte, like when its hex cell is edited.
+	 * @param addr the position of the byte in the data
+	 * @param value the new value
+	 */
+	public void setByte(int addr, int value) {
+		if (readOnly || data == null || addr < 0 || addr >= length) {
+			return;
+		}
+		data[addr] = (byte) value;
+		setValue(addr, value & 0xff);
+		dirty = true;
+		fireTableRowsUpdated(addr / BYTES_PER_ROW, addr / BYTES_PER_ROW);
+	}
+
+	/** @return true when the text column shows PETSCII in the C64 font, false for ASCII */
+	public boolean isPetscii() {
+		return petscii;
+	}
+
+	/**
+	 * @param petscii true for the text column to show PETSCII in the C64 font, false for ASCII
+	 */
+	public void setPetscii(boolean petscii) {
+		this.petscii = petscii;
+		fireTableRowsUpdated(0, Math.max(0, getRowCount() - 1));
+	}
+
 	public boolean isDirty() {
 		return dirty;
 	}
@@ -112,7 +152,7 @@ public abstract class HexTableModel extends AbstractTableModel {
 	}
 
 	/**
-	 * Get an ASCII dump of the bytes displayed at rowIndex in data.
+	 * Get an ASCII dump of the bytes displayed at rowIndex in data, or a PETSCII dump in the C64 font.
 	 * @param rowIndex int
 	 * @return String
 	 */
@@ -125,7 +165,9 @@ public abstract class HexTableModel extends AbstractTableModel {
 		for (int i=start; i < start + BYTES_PER_ROW; i++) {
 			if (i < data.length) {
 				byte b = data[i];
-				if (b < 0x20 || b > 0x7e) {
+				if (petscii) {
+					buf.append(Utility.getCbmFontChar(b));
+				} else if (b < 0x20 || b > 0x7e) {
 					buf.append('.');
 				} else {
 					buf.append((char)b);
@@ -144,5 +186,4 @@ public abstract class HexTableModel extends AbstractTableModel {
 	public boolean isReadOnly() {
 		return readOnly;
 	}
-
 }

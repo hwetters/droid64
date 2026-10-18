@@ -7,7 +7,10 @@ public enum FileType {
 	PRG(2, "PRG file"),
 	USR(3, "USR file"),
 	REL(4, "REL file"),
-	CBM(5, "CBM partition file");
+	CBM(5, "CBM partition file"),
+	ROOT(1000, "Root"),
+	DIR(1001, "Directory"),
+	FILE(1002, "File");
 
 	public final int type;
 	public final String description;

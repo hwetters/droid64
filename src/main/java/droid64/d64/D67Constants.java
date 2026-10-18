@@ -8,24 +8,6 @@ public class D67Constants {
 			2, 5, 8, 11, 14, 17,
 			3, 6, 9, 12, 15, 18 };
 
-	/** Table for finding track/sector of CP/M allocation unit */
-	protected static final int[][] CPM_ZONES = {
-			// FirstTrack, SectorsPerTrack, SectorsInZone, ReservedZoneSectors
-			{ 1, 21, 357, 2},
-			{18, 19, 133, 1},
-			{25, 18, 108, 0},
-			{31, 17,  85, 0}
-	};
-
-	/** CP/M C128 D67 Directory track */
-	protected static final int C128_SS_DIR_TRACK = 1;
-	/** CP/M C128 D67 Directory sectors */
-	protected static final int[] C128_SS_DIR_SECTORS = { 10, 15, 20, 4, 9, 14, 19, 3 };
-	/** CP/M C64 D67 Directory track */
-	protected static final int C64_SS_DIR_TRACK = 3;
-	/** CP/M C64 D67 Directory sectors */
-	protected static final int[] C64_SS_DIR_SECTORS = { 1, 2, 3, 4, 5, 6 ,7 };
-
 	/** Offsets of tracks */
 	protected static final CbmTrack[] D67_TRACKS = {
 			new CbmTrack(21,   0, 0x000000 ),		//   0 (dummy)

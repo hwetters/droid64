@@ -5,7 +5,6 @@ import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.List;
 
 import javax.swing.JComponent;
 import javax.swing.JTree;
@@ -13,6 +12,7 @@ import javax.swing.TransferHandler;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeNode;
+import javax.swing.tree.TreePath;
 
 import droid64.cfg.Bookmark;
 import droid64.cfg.BookmarkList;
@@ -55,19 +55,31 @@ public class TreeTransferHandler extends TransferHandler {
 		if (!support.isDataFlavorSupported(nodesFlavor)) {
 			return false;
 		}
-		// Do not allow a drop on the drag source selections.
 		var dl = (JTree.DropLocation) support.getDropLocation();
-		var tree = (JTree) support.getComponent();
-		int dropRow = tree.getRowForPath(dl.getPath());
-		var selRows = tree.getSelectionRows();
+		return canDrop((JTree) support.getComponent(), dl.getPath(), support.getDropAction());
+	}
 
+	/**
+	 * Decide if the selected nodes of the tree can be dropped.
+	 * @param tree the tree
+	 * @param dropPath the node to drop on, or null when not on a node
+	 * @param dropAction MOVE or COPY
+	 * @return true when the selected nodes can be dropped there
+	 */
+	boolean canDrop(JTree tree, TreePath dropPath, int dropAction) {
+		var selRows = tree.getSelectionRows();
+		if (dropPath == null || selRows == null || selRows.length == 0) {
+			return false;
+		}
+		// Do not allow a drop on the drag source selections.
+		int dropRow = tree.getRowForPath(dropPath);
 		for (int r : selRows) {
 			if (r == dropRow) {
 				return false;
 			}
 		}
 
-		var target = (DefaultMutableTreeNode) dl.getPath().getLastPathComponent();
+		var target = (DefaultMutableTreeNode) dropPath.getLastPathComponent();
 
 		var obj = target.getUserObject();
 		if (!(obj instanceof BookmarkList)
@@ -78,7 +90,7 @@ public class TreeTransferHandler extends TransferHandler {
 
 		// Do not allow MOVE-action drops if a non-leaf node is
 		// selected unless all of its children are also selected.
-		if (support.getDropAction() == MOVE) {
+		if (dropAction == MOVE) {
 			return haveCompleteNode(tree);
 		}
 		// Do not allow a non-leaf node to be copied to a level
@@ -118,8 +130,8 @@ public class TreeTransferHandler extends TransferHandler {
 			// Make up a node array of copies for transfer and
 			// another for/of the nodes that will be removed in
 			// exportDone after a successful drop.
-			List<DefaultMutableTreeNode> copies = new ArrayList<>();
-			List<DefaultMutableTreeNode> toRemove = new ArrayList<>();
+			var copies = new ArrayList<DefaultMutableTreeNode>();
+			var toRemove = new ArrayList<DefaultMutableTreeNode>();
 			var node = (DefaultMutableTreeNode) paths[0].getLastPathComponent();
 			var copy = copy(node);
 			copies.add(copy);
@@ -182,11 +194,20 @@ public class TreeTransferHandler extends TransferHandler {
 			GuiHelper.showErrorMessage(mainPanel.getParent(), "Drop failed", ex.getMessage());
 			return false;
 		}
-		// Get drop location info.
 		var dl = (JTree.DropLocation) support.getDropLocation();
-		int childIndex = dl.getChildIndex();
-		var parent = (DefaultMutableTreeNode) dl.getPath().getLastPathComponent();
-		var tree = (JTree) support.getComponent();
+		insert((JTree) support.getComponent(), nodes, dl.getPath(), dl.getChildIndex());
+		return true;
+	}
+
+	/**
+	 * Add dropped nodes to the tree.
+	 * @param tree the tree
+	 * @param nodes the nodes
+	 * @param dropPath the node to add them to
+	 * @param childIndex where among its children to add them, or -1 to add them last
+	 */
+	void insert(JTree tree, DefaultMutableTreeNode[] nodes, TreePath dropPath, int childIndex) {
+		var parent = (DefaultMutableTreeNode) dropPath.getLastPathComponent();
 		// Configure for drop mode.
 		int index = childIndex; // DropMode.INSERT
 		if (childIndex == -1) { // DropMode.ON
@@ -197,7 +218,6 @@ public class TreeTransferHandler extends TransferHandler {
 		for (var i = 0; i < nodes.length; i++) {
 			model.insertNodeInto(nodes[i], parent, index++);
 		}
-		return true;
 	}
 
 	@Override

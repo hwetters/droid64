@@ -5,29 +5,29 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 
-import javax.swing.JTextArea;
-
 import org.junit.Assert;
 import org.junit.Test;
 
-import droid64.gui.ConsoleStream;
+import droid64.gui.StringOutputStream;
 
 public class T64Test extends DiskImageBaseTest {
 
 	@Override
 	@Test
 	public void testToString() {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		Assert.assertFalse(new T64(DiskImageType.T64, consoleStream).toString().isEmpty());
 	}
 
 	@Override
 	@Test
 	public void testBlankNewImage() throws IOException, CbmException {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		File imgFile = getTempFile(".t64");
-		T64 t64 = new T64(DiskImageType.T64, consoleStream);
-		Assert.assertTrue(t64.equals(t64));
+		var t64 = new T64(DiskImageType.T64, consoleStream);
+		// The same object, through another variable
+		var same = t64;
+		Assert.assertEquals(same, t64);
 		Assert.assertTrue("Create T64 image ", t64.saveNewImage(imgFile, "T64 UNIT TEST", "00T64"));
 		t64.readDirectory();
 		t64.readBAM();
@@ -35,7 +35,7 @@ public class T64Test extends DiskImageBaseTest {
 		Assert.assertEquals("File number max ", 0, t64.getFilesUsedCount());
 		Assert.assertEquals("D64 image type ", DiskImageType.T64, t64.getImageFormat());
 		Assert.assertEquals("Validation errors ", Integer.valueOf(0), t64.validate(new ArrayList<ValidationError.Error>()));
-		DiskImage img = t64.readImage(imgFile);
+		var img = t64.readImage(imgFile);
 		Assert.assertNotNull("Read image ", img);
 		Assert.assertEquals("Image type ", DiskImageType.T64, img.getImageFormat());
 		DiskImage.getDiskImage(imgFile, consoleStream);
@@ -43,12 +43,35 @@ public class T64Test extends DiskImageBaseTest {
 		img.renameImage("NewDisk", "ID");
 	}
 
+	/**
+	 * The name of a tape is the PETSCII name at $28, not the ASCII signature, and a rename writes it there, padded
+	 * with spaces. A graphic character is not made a letter.
+	 */
+	@Test
+	public void testTapeName() throws Exception {
+		var imgFile = getTempFile(".t64");
+		var t64 = new T64(DiskImageType.T64, new StringOutputStream());
+		Assert.assertTrue(t64.saveNewImage(imgFile, "DIGITAL DUNGEON", "00"));
+		var opened = DiskImage.getDiskImage(imgFile, new StringOutputStream());
+		opened.readBAM();
+		Assert.assertEquals("the name", "DIGITAL DUNGEON", opened.getBam().getDiskName());
+
+		Assert.assertTrue(opened.renameImage("GAME~a", ""));
+		var image = DiskImage.getDiskImage(imgFile, new StringOutputStream());
+		image.readBAM();
+		Assert.assertEquals("renamed, with pi and a graphic", "GAME~a", image.getBam().getDiskName());
+		Assert.assertEquals("pi", (byte) 0xde, image.cbmDisk[0x28 + 4]);
+		Assert.assertEquals("graphic of shifted A", (byte) 0xc1, image.cbmDisk[0x28 + 5]);
+		Assert.assertEquals("padded with spaces", 0x20, image.cbmDisk[0x28 + 6]);
+		Assert.assertEquals("the signature is kept", 'C', image.cbmDisk[0]);
+	}
+
 	@Override
 	@Test
 	public void testImportExportSizes() throws Exception {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		File imgFile = getTempFile(".t64");
-		T64 img = new T64(DiskImageType.T64, consoleStream);
+		var img = new T64(DiskImageType.T64, consoleStream);
 		Assert.assertTrue("Create T64 image ", img.saveNewImage(imgFile, "T64 UNIT TEST", "00T64"));
 		for (int i = 2; i < TEST_FILE_SIZE_MAX; i++) {
 			importExportFile(img, 1, i, true);
@@ -58,9 +81,9 @@ public class T64Test extends DiskImageBaseTest {
 	@Override
 	@Test
 	public void testImportExportNumFiles() throws Exception {
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		File imgFile = getTempFile(".t64");
-		T64 img = new T64(DiskImageType.T64, consoleStream);
+		var img = new T64(DiskImageType.T64, consoleStream);
 		Assert.assertTrue("Create T64 image ", img.saveNewImage(imgFile, "T64 UNIT TEST", "00T64"));
 		importExportNumfiles(img, imgFile, 100, 0);
 	}

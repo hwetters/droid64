@@ -2,7 +2,7 @@ package droid64.cfg;
 
 public abstract class Parameter<T> implements Comparable<Parameter<?>> {
 
-	protected static final String STRING_LIST_SPLIT_EXPR = "\\s*[;]\\s*";
+	protected static final String STRING_LIST_SPLIT_EXPR = "\\s*;\\s*";
 	protected static final String STRING_TUPEL_SPLIT_EXPR = "\\s*[,;.]\\s*";
 	protected static final String DELIM = ";";
 	protected static final String TUPEL_DELIM = ",";

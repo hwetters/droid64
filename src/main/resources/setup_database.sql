@@ -7,7 +7,7 @@
   * Note: this SQL script contains several different scripts to fit different
   *       databases. Comment out and uncomment the section for your database.
   *
-  * Script updated for DroiD64 version 0.13b.
+  * Script updated for DroiD64 version 0.98.
   * See http://droid64.sourceforge.net/ for latest updates.
   */
 
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS disk (
   diskid INTEGER(11) NOT NULL AUTO_INCREMENT,
   filepath VARCHAR(500) NOT NULL,
   filename VARCHAR(100) NOT NULL,
-  label VARCHAR(32) DEFAULT NULL,
+  label VARCHAR(256) DEFAULT NULL,
   updated TIMESTAMP NOT NULL,
   imagetype INTEGER(4) NOT NULL,
   errors INTEGER(4) DEFAULT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS disk (
 CREATE TABLE IF NOT EXISTS diskfile (
   fileid INTEGER(11) NOT NULL AUTO_INCREMENT,
   diskid INTEGER(11) NOT NULL,
-  name VARCHAR(32) NOT NULL,
+  name VARCHAR(256) NOT NULL,
   filetype INTEGER(1) NOT NULL DEFAULT 1,
   size INTEGER(4) NOT NULL DEFAULT 0,
   filenum INTEGER(4) NOT NULL DEFAULT 0,
@@ -51,6 +51,9 @@ ALTER TABLE disk ADD COLUMN IF NOT EXISTS errors int DEFAULT NULL;
 ALTER TABLE disk ADD COLUMN IF NOT EXISTS warnings int DEFAULT NULL;
 /** Apply changes for DroiD64 version 0.13 */
 ALTER TABLE disk ADD COLUMN IF NOT EXISTS hostname VARCHAR(255) DEFAULT NULL;
+/** Apply changes for DroiD64 version 0.98 */
+ALTER TABLE disk MODIFY label VARCHAR(256) DEFAULT NULL;
+ALTER TABLE diskfile MODIFY name VARCHAR(256) NOT NULL;
 
 /** End of setup for MySQL and H2 database **/
 
@@ -72,7 +75,7 @@ CREATE TABLE IF NOT EXISTS disk (
   diskid SERIAL PRIMARY KEY,
   filepath VARCHAR(500) NOT NULL,
   filename VARCHAR(100) NOT NULL,
-  label VARCHAR(32) DEFAULT NULL,
+  label VARCHAR(256) DEFAULT NULL,
   updated TIMESTAMP NOT NULL,
   imagetype INTEGER NOT NULL,
   errors INTEGER DEFAULT NULL,
@@ -82,13 +85,17 @@ CREATE TABLE IF NOT EXISTS disk (
 CREATE TABLE IF NOT EXISTS diskfile (
   fileid SERIAL PRIMARY KEY,
   diskid INTEGER NOT NULL REFERENCES disk(diskid) ON DELETE CASCADE,
-  name VARCHAR(32) NOT NULL,
+  name VARCHAR(256) NOT NULL,
   filetype INTEGER NOT NULL DEFAULT 1,
   size INTEGER NOT NULL DEFAULT 0,
   filenum INTEGER NOT NULL DEFAULT 0,
   flags INTEGER NOT NULL DEFAULT 0,
   namebytes BYTEA );
-  
+
+/** Apply changes for DroiD64 version 0.98 */
+ALTER TABLE disk ALTER COLUMN label TYPE VARCHAR(256);
+ALTER TABLE diskfile ALTER COLUMN name TYPE VARCHAR(256);
+
 GRANT ALL PRIVILEGES ON disk TO droid64;
 GRANT ALL PRIVILEGES ON diskfile TO droid64;
 GRANT USAGE, SELECT ON SEQUENCE disk_diskid_seq TO droid64;
@@ -118,7 +125,7 @@ CREATE TABLE disk (
   diskid INTEGER NOT NULL,
   filepath VARCHAR(500) NOT NULL,
   filename VARCHAR(100) NOT NULL,
-  label VARCHAR(32) DEFAULT NULL,
+  label VARCHAR(256) DEFAULT NULL,
   updated TIMESTAMP NOT NULL,
   imagetype INTEGER NOT NULL,
   errors INTEGER DEFAULT NULL,
@@ -130,7 +137,7 @@ CREATE TABLE disk (
 CREATE TABLE diskfile (
   fileid INTEGER NOT NULL,
   diskid INTEGER NOT NULL,
-  name VARCHAR(32) NOT NULL,
+  name VARCHAR(256) NOT NULL,
   filetype INTEGER default 1 NOT NULL,
   size INTEGER default 0 NOT NULL,
   filenum INTEGER default 0 NOT NULL,
@@ -139,6 +146,10 @@ CREATE TABLE diskfile (
   PRIMARY KEY (fileid),
   FOREIGN KEY (diskid) REFERENCES disk(diskid) ON DELETE CASCADE
 );
+
+/** Apply changes for DroiD64 version 0.98, to a database made by an earlier version */
+ALTER TABLE disk ALTER COLUMN label TYPE VARCHAR(256);
+ALTER TABLE diskfile ALTER COLUMN name TYPE VARCHAR(256);
 
 CREATE SEQUENCE disk_id_sequence;
 CREATE SEQUENCE diskfile_id_sequence;

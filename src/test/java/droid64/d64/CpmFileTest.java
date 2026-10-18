@@ -7,7 +7,7 @@ public class CpmFileTest {
 
 	@Test
 	public void test() {
-		CpmFile cpmFile = new CpmFile();
+		var cpmFile = new CpmFile();
 		cpmFile.setFileScratched(true);
 		cpmFile.setFileType(FileType.PRG);
 		cpmFile.setFileLocked(false);
@@ -29,9 +29,17 @@ public class CpmFileTest {
 		Assert.assertEquals("FILENAME.TXT", cpmFile.getCpmNameAndExt());
 		cpmFile.setCpmName("AAA");
 		cpmFile.setCpmNameExt("BBB");
-		Assert.assertEquals("aaa.bbb", cpmFile.getCpmNameAndExt());
-		Assert.assertTrue(cpmFile.equals(cpmFile));
-		Assert.assertEquals(Long.valueOf(-1692861641).longValue(), Long.valueOf(cpmFile.hashCode()).longValue());
+		// Names are shown as stored in the CP/M directory, which is upper case
+		Assert.assertEquals("AAA.BBB", cpmFile.getCpmNameAndExt());
+		// The same object, through another variable
+		var same = cpmFile;
+		Assert.assertEquals(same, cpmFile);
+		// Equal files have equal hash codes. The value itself depends on the fields, so it isn't fixed.
+		Assert.assertEquals(new CpmFile(cpmFile).hashCode(), cpmFile.hashCode());
+
+		cpmFile.setCpmName(" Mixed  ");
+		cpmFile.setCpmNameExt("");
+		Assert.assertEquals("case kept, spaces trimmed, no extension", "Mixed", cpmFile.getCpmNameAndExt());
 
 		Assert.assertFalse(new CpmFile().toString().isEmpty());
 		Assert.assertFalse(new CpmFile().asDirString().isEmpty());

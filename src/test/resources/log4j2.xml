@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+ 
+<Configuration
+  strict             = "true"
+  xmlns              = "http://logging.apache.org/log4j/2.0/config"
+  xmlns:xsi          = "http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation = "http://logging.apache.org/log4j/2.0/config https://raw.githubusercontent.com/apache/logging-log4j2/rel/2.20.0/log4j-core/src/main/resources/Log4j-config.xsd"
+>
+  <Appenders>
+    <Console name="CONSOLE" target="SYSTEM_OUT">
+      <PatternLayout pattern="%-5level %date [%thread] %logger: %message %exception%n"/>
+    </Console>
+  </Appenders>
+  <Loggers>
+    <!-- The test FTP server warns about what the FTP tests do on purpose: MLSD, which it doesn't support, and CWD into a file -->
+    <Logger name="org.mockftpserver" level="error"/>
+    <!-- junrar warns, with a stack trace, about the wrong password that RarTest uses on purpose -->
+    <Logger name="com.github.junrar" level="error"/>
+    <Root level="warn">
+      <AppenderRef ref="CONSOLE" />
+    </Root>     
+  </Loggers>
+</Configuration>

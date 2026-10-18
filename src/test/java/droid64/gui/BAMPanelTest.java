@@ -2,9 +2,7 @@ package droid64.gui;
 
 import javax.swing.JDialog;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.text.BadLocationException;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -24,17 +22,19 @@ public class BAMPanelTest {
 		MainPanel mainMock = Mockito.mock(MainPanel.class);
 		JDialog dialogMock = Mockito.mock(JDialog.class);
 
-		BamTrack[] bamTracks = new BamTrack[] {new BamTrack(1,0)};
-		var consoleStream = new ConsoleStream(new JTextArea());
-
-		BAMPanel bp = new BAMPanel(mainMock);
+		var bamTracks = new BamTrack[] {new BamTrack(1,0)};
+		var consoleStream = new StringOutputStream();
+		var bp = new BAMPanel(mainMock);
 		bp.setDialog(dialogMock);
 		bp.show("diskName", bamTracks, new D64(DiskImageType.D64, consoleStream), false);
+		Mockito.verify(dialogMock).setTitle("droiD64 - BAM of D64 disk image");
+		Mockito.verify(dialogMock).setContentPane(bp);
+		Mockito.verify(dialogMock).setVisible(true);
 	}
 
 
 	@Test
-	public void test() throws BadLocationException {
+	public void test() {
 		MainPanel mainMock = Mockito.mock(MainPanel.class);
 		var bp = new BAMPanel(mainMock);
 

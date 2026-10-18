@@ -2,6 +2,7 @@ package droid64.d64;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,6 +25,14 @@ public class UtilityTest {
 		cbmFile.setFileType(FileType.PRG);
 		cbmFile.setName("ABCDEFG;:/");
 		Assert.assertEquals("abcdefg___.prg", Utility.pcFilename(cbmFile));
+		// Amiga names keep their case, and only lose what a file name can't have
+		var amiga = new AdfFile();
+		amiga.setName("Read Me: First?");
+		amiga.setFileType(FileType.FILE);
+		Assert.assertEquals("Read Me_ First_", Utility.pcFilename(amiga));
+		Assert.assertEquals("Read Me_ First_.adf", Utility.pcFilename(amiga, "adf"));
+		amiga.setName("..");
+		Assert.assertEquals("not the folder above", "_..", Utility.pcFilename(amiga));
 		Assert.assertEquals("bcdC", Utility.getCpmString("abcd\u00ecXYZ".getBytes(), 1, 4));
 	}
 
@@ -32,7 +41,7 @@ public class UtilityTest {
 		File tmpFile = getTempFile("tmp");
 
 		Utility.writeFile(tmpFile, "Hello world!");
-		Assert.assertEquals("Hello world!\n", new String(Utility.readFile(tmpFile), "UTF-8"));
+		Assert.assertEquals("Hello world!\n", new String(Utility.readFile(tmpFile), StandardCharsets.UTF_8));
 		Assert.assertFalse(Utility.isGZipped(new File(tmpFile.getAbsolutePath())));
 
 		Utility.writeFile(tmpFile, getTempFile("tmp"));
@@ -53,15 +62,21 @@ public class UtilityTest {
 		try {
 			Utility.writeFile(new File("/No/Such/File"), getTempFile("tmp"));
 			Assert.fail("Expected a CbmException");
-		} catch (CbmException e) {}
+		} catch (CbmException e) {
+			// ignored
+		}
 		try {
 			Utility.writeFile(null, getTempFile("tmp"));
 			Assert.fail("Expected a CbmException");
-		} catch (CbmException e) {}
+		} catch (CbmException e) {
+			// ignored
+		}
 		try {
 			Utility.writeFile(getTempFile("tmp"), (File) null);
 			Assert.fail("Expected a CbmException");
-		} catch (CbmException e) {}
+		} catch (CbmException e) {
+			// ignored
+		}
 	}
 
 	@Test(expected=CbmException.class)
@@ -70,7 +85,7 @@ public class UtilityTest {
 	}
 
 	@Test
-	public void testTrim() throws CbmException {
+	public void testTrim() {
 		Assert.assertNull(Utility.safeTrim(null));
 		Assert.assertNull(Utility.safeTrim(""));
 		Assert.assertNull(Utility.safeTrim("  "));
@@ -127,16 +142,16 @@ public class UtilityTest {
 		byte[] testData = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 		Utility.createNewZipFile(zipTemp, "TestEntryName", testData);
 
-		byte[] readZipData = Utility.getDataFromZipFileEntry(zipTemp, "TestEntryName");
+		byte[] readZipData = Utility.getZipFileData(zipTemp, "TestEntryName");
 		Assert.assertEquals(testData.length, readZipData.length);
-
-		List<DirEntry> entryList = Utility.getZipFileEntries(zipTemp, 1);
+		
+		List<DirEntry> entryList = Utility.getZipFileEntries(new DirEntry(zipTemp, 0, null));
 		Assert.assertEquals(1, entryList.size());
 		Assert.assertEquals("TestEntryName", entryList.get(0).getName());
 	}
 
 	@Test
-	public void testHexDump() throws Exception {
+	public void testHexDump() {
 		Assert.assertEquals("null", Utility.hexDump(null));
 		Assert.assertEquals("", Utility.hexDump(new byte[0]));
 		Assert.assertEquals("00000000:  41 42 43 44 45 46  ABCDEF", Utility.hexDump(new byte[] {65,66,67,68,69,70}).trim());
@@ -172,7 +187,7 @@ public class UtilityTest {
 	@Test
 	public void testGetPetSciiString() throws ParseException {
 		Assert.assertEquals("1", "CDEF", Utility.getPetsciiString("ABCDEFG".getBytes(), 2, 6));
-		Assert.assertEquals("2", "#b¤%", Utility.getPetsciiString("!\"#¤%&/()=".getBytes(), 2, 6));
+		Assert.assertEquals("2", "#b\u00a4%", Utility.getPetsciiString("!\"#\u00a4%&/()=".getBytes(), 2, 6));
 	}
 
 	private byte[] getData(int size) {
@@ -264,7 +279,7 @@ public class UtilityTest {
 		List<String> list2 = Utility.cloneList(list1);
 		Assert.assertEquals("size", list1.size(), list2.size());
 		Assert.assertEquals("size", list1, list2);
-		Assert.assertFalse("equivalence test", list1 == list2);
+		Assert.assertNotSame("equivalence test", list1, list2);
 	}
 
 	@Test
@@ -283,5 +298,93 @@ public class UtilityTest {
 		Assert.assertEquals("one", "a", Utility.repeat("a", 1));
 		Assert.assertEquals("5x1", "aaaaa", Utility.repeat("a", 5));
 		Assert.assertEquals("5x2", "1212121212", Utility.repeat("12", 5));
+	}
+
+	/** PETSCII as shown in the C64 font, and as typed on the C64 keyboard. */
+	@Test
+	public void testPetsciiCharacters() {
+		Assert.assertEquals("letter", 'A', Utility.getCbmFontChar(0x41));
+		Assert.assertEquals("graphic of a shifted letter", 'a', Utility.getCbmFontChar(0xc1));
+		Assert.assertEquals("control code", '.', Utility.getCbmFontChar(0x0d));
+		Assert.assertEquals("control code", '.', Utility.getCbmFontChar(0x93));
+		Assert.assertEquals("shifted space", ' ', Utility.getCbmFontChar(0xa0));
+		Assert.assertEquals("left arrow in the C64 font", '_', Utility.getCbmFontChar(0x5f));
+		Assert.assertEquals("pi in the C64 font", '~', Utility.getCbmFontChar(0xff));
+		Assert.assertEquals("pi in the C64 font", '~', Utility.getCbmFontChar(0xde));
+		Assert.assertEquals("letter", 0x41, Utility.getPetsciiOfTyped('a'));
+		Assert.assertEquals("shifted letter", 0xda, Utility.getPetsciiOfTyped('Z'));
+		Assert.assertEquals("digit", 0x39, Utility.getPetsciiOfTyped('9'));
+		Assert.assertEquals("at", 0x40, Utility.getPetsciiOfTyped('@'));
+		Assert.assertEquals("pound", 0x5c, Utility.getPetsciiOfTyped('\u00a3'));
+		Assert.assertEquals("up arrow", 0x5e, Utility.getPetsciiOfTyped('\u2191'));
+		Assert.assertEquals("left arrow", 0x5f, Utility.getPetsciiOfTyped('_'));
+		Assert.assertEquals("pi", 0xff, Utility.getPetsciiOfTyped('\u03c0'));
+		Assert.assertEquals("no key", -1, Utility.getPetsciiOfTyped('{'));
+		Assert.assertEquals("no key", -1, Utility.getPetsciiOfTyped('\n'));
+	}
+
+	/**
+	 * File names show ← ($5F) as _ and π ($FF and $DE) as ~, the characters of the C64 font, and are written back
+	 * with the PETSCII codes which show the same characters.
+	 */
+	@Test
+	public void testPetsciiNames() {
+		Assert.assertEquals("one character for each code", 256, Utility.PETSCII_TABLE.length);
+		Assert.assertEquals("left arrow", '_', Utility.PETSCII_TABLE[0x5f]);
+		Assert.assertEquals("pi", '~', Utility.PETSCII_TABLE[0xff]);
+		Assert.assertEquals("pi", '~', Utility.PETSCII_TABLE[0xde]);
+		Assert.assertEquals("bar at the bottom", 0xa4, Utility.PETSCII_TABLE[0xa4]);
+		Assert.assertArrayEquals("left arrow, pi, graphic, bar", new byte[] { 'A', 0x5f, (byte) 0xde, (byte) 0xc1, (byte) 0xa4 },
+				Utility.getPetsciiName("A_~a\u00a4"));
+		Assert.assertArrayEquals("no PETSCII code", new byte[] { '?' }, Utility.getPetsciiName("\u00e9"));
+		for (int petscii = 0x20; petscii < 0x100; petscii++) {
+			if (petscii < 0x80 || petscii >= 0xa0) {
+				var shown = String.valueOf((char) Utility.PETSCII_TABLE[petscii]);
+				var written = Utility.getPetsciiName(shown)[0] & 0xff;
+				Assert.assertEquals("$" + Integer.toHexString(petscii) + " shows like it", shown,
+						String.valueOf((char) Utility.PETSCII_TABLE[written]));
+			}
+		}
+	}
+
+	/** Opening something needs room for it and a copy in the heap, or the message says how to start with more. */
+	@Test
+	public void testCheckHeapFor() throws Exception {
+		Utility.checkHeapFor(100L << 20, 200L << 20, "ok.adf");
+		var e = Assert.assertThrows(CbmException.class, () -> Utility.checkHeapFor(200L << 20, 300L << 20, "HD1.adf"));
+		Assert.assertTrue(e.getMessage(), e.getMessage().startsWith("HD1.adf is 200 MB, but only 300 MB of the Java heap is free"));
+		Assert.assertTrue(e.getMessage(), e.getMessage().contains("-Xmx") && e.getMessage().contains("DROID64_HEAP="));
+		var huge = Assert.assertThrows("larger than an array, whatever the heap", CbmException.class,
+				() -> Utility.checkHeapFor(12L << 30, 64L << 30, "video.mp4"));
+		Assert.assertTrue(huge.getMessage(), huge.getMessage().startsWith("video.mp4 is 12288 MB, which is too large to read into memory."));
+	}
+
+	/** The size of a GZIP file is in its last bytes, and the data is read whole, also when the size is wrong. */
+	@Test
+	public void testGZippedSize() throws Exception {
+		var data = new byte[70000];
+		new java.util.Random(1).nextBytes(data);
+		var file = java.io.File.createTempFile("size", ".gz");
+		file.deleteOnExit();
+		try (var out = new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(file))) {
+			out.write(data);
+		}
+		Assert.assertEquals(70000, Utility.getGZippedSize(file));
+		Assert.assertArrayEquals(data, Utility.readGZippedFile(file));
+		// A file of two parts, where the last bytes have the size of the last part
+		var parts = java.io.File.createTempFile("parts", ".gz");
+		parts.deleteOnExit();
+		try (var out = new java.io.FileOutputStream(parts)) {
+			for (int part = 0; part < 2; part++) {
+				var gz = new java.util.zip.GZIPOutputStream(out);
+				gz.write(data, part * 60000, part == 0 ? 60000 : 10000);
+				gz.finish();
+			}
+		}
+		Assert.assertEquals("the last part", 10000, Utility.getGZippedSize(parts));
+		Assert.assertArrayEquals("all of the data", data, Utility.readGZippedFile(parts));
+		var tiny = java.io.File.createTempFile("tiny", ".gz");
+		tiny.deleteOnExit();
+		Assert.assertEquals("too short", -1, Utility.getGZippedSize(tiny));
 	}
 }

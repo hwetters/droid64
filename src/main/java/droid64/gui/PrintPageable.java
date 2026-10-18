@@ -136,14 +136,22 @@ public class PrintPageable implements Pageable {
 	@Override
 	public int getNumberOfPages() {
 		if (mode == Mode.MODE_TEXT) {
-			return (lines.length / ROWS_PER_PAGE) + 1;
+			return pages(lines.length);
 		} else if (mode == Mode.MODE_BYTES) {
-			return (data.length / (BYTES_PER_LINE * ROWS_PER_PAGE)) + 1;
+			return pages((data.length + BYTES_PER_LINE - 1) / BYTES_PER_LINE);
 		} else if (mode == Mode.MODE_IMAGE && image != null) {
 			return 1;
 		} else {
 			return 0;
 		}
+	}
+
+	/**
+	 * @return the pages for the rows, a page for each ROWS_PER_PAGE rows, and at least one. The title is printed above
+	 * the rows of the first page.
+	 */
+	private static int pages(int rows) {
+		return Math.max(1, (rows + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE);
 	}
 
 	@Override
@@ -191,56 +199,54 @@ public class PrintPageable implements Pageable {
 
 		private int printText(int pageIndex, Graphics graphics, PageFormat pageFormat) {
 			int lineNum = pageIndex * ROWS_PER_PAGE;
-			if (lineNum > lines.length) {
+			if (pageIndex >= getNumberOfPages()) {
 				return NO_SUCH_PAGE;
 			}
-			int rowsLeftOnPage = ROWS_PER_PAGE;
 			posX = 2;
 			posY = 10;
 			var g2d = (Graphics2D) graphics;
 			g2d.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
 			if (lineNum == 0 && title != null) {
 				drawString(g2d, title, TITLE_FONT);
-				rowsLeftOnPage--;
 			}
-			for (; lineNum < lines.length; lineNum++) {
+			for (int end = Math.min(lines.length, lineNum + ROWS_PER_PAGE); lineNum < end; lineNum++) {
 				drawString(g2d, lines[lineNum], font);
-				if (rowsLeftOnPage-- <= 0) {
-					return PAGE_EXISTS;
-				}
 			}
 			return PAGE_EXISTS;
 		}
 
+		/** @return the character of a byte in the text of a hex dump: PETSCII in the C64 font, as in the C64 mode of the hex view, otherwise ASCII */
+		private char getDumpChar(int c) {
+			if (useCbmFont) {
+				return Utility.getCbmFontChar(c);
+			}
+			return (c < 0x20 || c > 0x7e) ? '.' : (char) c;
+		}
+
 		private int printBytes(int pageIndex, Graphics graphics, PageFormat pageFormat) {
 			int dataPos = pageIndex * ROWS_PER_PAGE * BYTES_PER_LINE;
-			if (dataPos > data.length) {
+			if (pageIndex >= getNumberOfPages()) {
 				return NO_SUCH_PAGE;
 			}
-			int rowsLeftOnPage = ROWS_PER_PAGE;
 			posX = 2;
 			posY = 10;
 			var g2d = (Graphics2D) graphics;
 			g2d.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
 			if (dataPos == 0) {
 				drawString(g2d, title, TITLE_FONT);
-				rowsLeftOnPage--;
 			}
-			for (; dataPos < data.length; dataPos += BYTES_PER_LINE) {
+			for (int end = Math.min(data.length, dataPos + ROWS_PER_PAGE * BYTES_PER_LINE); dataPos < end; dataPos += BYTES_PER_LINE) {
 				var hex = new StringBuilder();
 				var ascii = new StringBuilder();
 				for (var j = 0; j < BYTES_PER_LINE; j++) {
 					if (dataPos + j < data.length) {
 						int c = data[dataPos + j] & 0xff;
 						hex.append(' ').append(Utility.getByteStringUpperCase(c));
-						ascii.append((c < 0x20 || c > 0x7e) ? '.' : (char) c);
+						ascii.append(getDumpChar(c));
 					}
 				}
 				var line = String.format(FORMAT, dataPos, hex.toString(), ascii.toString());
 				drawString(g2d, line, font);
-				if (rowsLeftOnPage-- <= 0) {
-					return PAGE_EXISTS;
-				}
 			}
 			return PAGE_EXISTS;
 		}

@@ -1,0 +1,78 @@
+/* droiD64 web services - the colours of the Commodore 64 theme (c64.css) for the user manual and the release notes,
+   with their own fonts. They are the pages of the desktop application, which the build links to this stylesheet. */
+
+:root {
+	--c64-blue: #40318d;
+	--c64-light-blue: #7869c4;
+	--c64-text: #b3a8ff;
+	--c64-white: #ffffff;
+	--c64-cyan: #67b6bd;
+	--c64-yellow: #d5df7c;
+	--c64-dark-blue: #2e2366;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--c64-light-blue);
+}
+
+body {
+	max-width: 1000px;
+	margin: clamp(16px, 5vw, 64px) auto;
+	padding: clamp(16px, 4vw, 40px);
+	background: var(--c64-blue);
+	color: var(--c64-text);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+h1, h2, h3, dt, th {
+	color: var(--c64-white);
+}
+
+h2 {
+	margin-top: 1.5em;
+	padding-top: 1em;
+	border-top: 4px dashed var(--c64-light-blue);
+}
+
+a {
+	color: var(--c64-cyan);
+}
+
+a:focus-visible {
+	outline: 2px solid var(--c64-yellow);
+	outline-offset: 2px;
+}
+
+code {
+	color: var(--c64-white);
+}
+
+pre {
+	padding: 0.75em 1em;
+	background: var(--c64-dark-blue);
+	color: var(--c64-white);
+	white-space: pre-wrap;
+}
+
+table {
+	border-collapse: collapse;
+	margin: 0.75em 0;
+	/* Short columns, like Type, are as wide as their words */
+	overflow-wrap: normal;
+}
+
+th, td {
+	padding: 0.3em 0.6em;
+	border: 1px solid var(--c64-light-blue);
+	text-align: left;
+	vertical-align: top;
+}
+
+th {
+	background: var(--c64-dark-blue);
+}

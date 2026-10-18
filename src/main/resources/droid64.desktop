@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DroiD64
+Comment=Commodore disk image file manager
+Exec=/usr/bin/droid64.sh
+Terminal=false
+Icon=DroiD64
+X-Desktop-File-Install-Version=0.26
+Categories=Game;Emulator;FileTools

@@ -33,7 +33,13 @@ public class ValidationError implements Serializable {
 		/** 12. Unused sector is marked as used. */
 		ERROR_UNUSED_SECTOR_IS_ALLOCATED("Unused sector is marked as used"),
 		/** 13. BAM free sector mismatch. */
-		ERROR_BAM_FREE_SECTOR_MISMATCH("BAM free sector mismatch");
+		ERROR_BAM_FREE_SECTOR_MISMATCH("BAM free sector mismatch"),
+		/** 14. A block of a partition is also used by something else. */
+		ERROR_PARTITION_SECTOR_ALREADY_USED("Partition sector already used"),
+		/** 15. A CP/M allocation unit of a file is outside of the image. */
+		ERROR_CPM_ALLOCATION_UNIT_OUTSIDE_IMAGE("CP/M allocation unit outside of image"),
+		/** 16. The blocks of a file are fewer than its size needs. */
+		ERROR_FILE_CHAIN_TOO_SHORT("File chain shorter than its size");
 
 		private final String msg;
 
@@ -61,12 +67,21 @@ public class ValidationError implements Serializable {
 		public ValidationError getError(int track, int sector, String fileName) {
 			return new ValidationError(track, sector, this, fileName);
 		}
+
+		/** @return an error of a CP/M allocation unit, which has no track and sector when it is outside of the image */
+		public ValidationError getAllocationUnitError(int allocationUnit, String fileName) {
+			var error = new ValidationError(0, 0, this, fileName);
+			error.allocationUnit = allocationUnit;
+			return error;
+		}
 	}
 
 	private final int track;
 	private final int sector;
 	private final String fileName;
 	private final Error error;
+	/** The CP/M allocation unit, or -1 when the error is at a track and sector */
+	private int allocationUnit = -1;
 
 	private ValidationError(int track, int sector, Error error) {
 		this.track = track;
@@ -98,12 +113,23 @@ public class ValidationError implements Serializable {
 		return fileName;
 	}
 
+	/** @return the CP/M allocation unit, or -1 when the error is at a track and sector */
+	public int getAllocationUnit() {
+		return allocationUnit;
+	}
+
+	/** @return where the error is: the track and sector, or the CP/M allocation unit */
+	public String getLocation() {
+		return allocationUnit >= 0 ? "unit " + allocationUnit : String.format("%3d/%-3d", track, sector);
+	}
+
 	@Override
 	public String toString() {
 		return new StringBuilder()
 		.append("ValidationError[")
 		.append(" .track=").append(track)
 		.append(" .sector=").append(sector)
+		.append(" .allocationUnit=").append(allocationUnit)
 		.append(" .error=").append(error)
 		.append(" .fileName=").append(fileName)
 		.append(']').toString();

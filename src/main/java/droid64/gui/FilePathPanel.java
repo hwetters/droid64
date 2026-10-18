@@ -22,7 +22,7 @@ class FilePathPanel extends JPanel {
 	private transient FileFilter fileFilter = null;
 
 	/**
-	 *
+	 * Constructor
 	 * @param defaultPath file with default path
 	 * @param mode the browser mode (e.g. JFileChooser.DIRECTORIES_ONLY, FileChooser.FILES_ONLY or JFileChooser.FILES_AND_DIRECTORIES)
 	 * @param consumer add listener for selected path
@@ -51,6 +51,10 @@ class FilePathPanel extends JPanel {
 		return path.getText();
 	}
 
+	/**
+	 * Set default path
+	 * @param path the default path
+	 */
 	public void setPath(String path) {
 		this.path.setText(path);
 	}
@@ -61,6 +65,10 @@ class FilePathPanel extends JPanel {
 		listeners.add(consumer);
 	}
 
+	/**
+	 * Set file filter
+	 * @param filter
+	 */
 	public void setFileFilter(FileFilter filter) {
 		this.fileFilter = filter;
 	}
@@ -74,7 +82,7 @@ class FilePathPanel extends JPanel {
 	 * Open a browser dialog.
 	 * @param directory String with default path
 	 * @param mode the browser mode (e.g. JFileChooser.DIRECTORIES_ONLY, FileChooser.FILES_ONLY or JFileChooser.FILES_AND_DIRECTORIES)
-	 * @return File with selected path, or null if nothing was selected.
+	 * @return the selected file, or null if nothing was selected.
 	 */
 	private File openDialog(File directory, int mode) {
 		var chooser = new JFileChooser(directory);

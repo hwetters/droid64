@@ -12,9 +12,9 @@ public class ListTableCellRendererTest {
 
 	@Test
 	public void test() {
-		EntryTableModel model = new EntryTableModel();
+		var model = new EntryTableModel();
 		model.setMode(EntryTableModel.MODE_LOCAL);
-		model.updateDirEntry(new DirEntry(new CbmFile(), 0));
+		model.updateDirEntry(new DirEntry(new CbmFile(), 0, null));
 		ListTableCellRenderer renderer = new ListTableCellRenderer(model);
 		Assert.assertNotNull("", renderer.getTableCellRendererComponent(new JTable(), "value", true, false, 0, 0));
 	}

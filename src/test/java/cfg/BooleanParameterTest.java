@@ -28,11 +28,14 @@ public class BooleanParameterTest {
 
 		par.reset();
 		par.hashCode();
-		Assert.assertFalse("", par.equals(null));
-		Assert.assertTrue("", par.equals(par));
-		Assert.assertTrue("", par.equals(new BooleanParameter("UnitTest.Boolean")));
-		Assert.assertFalse("", par.equals(new BooleanParameter("UnitTest.Boolean2")));
-		Assert.assertEquals("", 0, par.compareTo(new BooleanParameter("UnitTest.Boolean")));
+		// The parameter first, so its equals() is called with null
+		Assert.assertNotEquals("null test", par, null);
+		// The same object, through another variable
+		var same = par;
+		Assert.assertEquals("self compare", same, par);
+		Assert.assertEquals("bool1", new BooleanParameter("UnitTest.Boolean"), par);
+		Assert.assertNotEquals("bool2", new BooleanParameter("UnitTest.Boolean2"), par);
+		Assert.assertEquals("compare", 0, par.compareTo(new BooleanParameter("UnitTest.Boolean")));
 		par.getType();
 	}
 }

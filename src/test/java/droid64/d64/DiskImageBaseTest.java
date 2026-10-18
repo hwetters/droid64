@@ -29,6 +29,7 @@ public abstract class DiskImageBaseTest {
 		try {
 			Setting.load(new File("src/test/resources/droid64/gui/test.config"));
 		} catch (IOException ignore) {
+			// ignored
 		}
 	}
 
@@ -38,13 +39,14 @@ public abstract class DiskImageBaseTest {
 		img.readBAM();
 		int orgFileNum = img.getFilesUsedCount();
 		// create file
-		CbmFile cbmFile = new CbmFile();
+		var cbmFile = new CbmFile();
 		cbmFile.setName(fileName);
 		cbmFile.setNameAsBytes(fileName.getBytes());
 		cbmFile.setFileType(FileType.PRG);
 		cbmFile.setLoadAddr(0);
 		// save file
-		Assert.assertTrue("saveFile failed: ", img.saveFile(cbmFile, false, data));
+		img.feedbackStream.set("");
+		Assert.assertTrue("saveFile failed ("+fileName+") : " + img.feedbackStream.toString(), img.saveFile(cbmFile, false, data));
 		img.readDirectory();
 		Assert.assertEquals("Files used ", orgFileNum + 1, img.getFilesUsedCount());
 		return cbmFile;
@@ -95,12 +97,15 @@ public abstract class DiskImageBaseTest {
 		}
 	}	
 	protected void importExportNumfiles(DiskImage img, File imgFile, int fileNumberLimit, int maxFreeBlocks)
-			throws CbmException, IOException {
+			throws CbmException {
+
+		Assert.assertEquals("File number blank ", 0, img.getFilesUsedCount());
 
 		for (int i = 0; i < fileNumberLimit; i++) {
 			importExportFile(img, i + 1, TEST_NUM_FILES_SIZE, false);
 		}
 		img.saveAs(imgFile);
+
 		Assert.assertEquals("File number max ", fileNumberLimit, img.getFilesUsedCount());
 		// delete all files and check it is empty again.
 		deleteAllFiles(img);
@@ -117,7 +122,7 @@ public abstract class DiskImageBaseTest {
 		addFileToImage(img, fileName, data);
 
 		// read file
-		CbmFile copyFile = img.findFile(fileName, FileType.PRG);
+		var copyFile = img.findFile(fileName, FileType.PRG);
 		Assert.assertNotNull("Copy file was null ", copyFile);
 		Assert.assertEquals("Copy file position ", num - 1, copyFile.getDirPosition());
 		byte[] copy = img.getFileData(copyFile.getDirPosition());

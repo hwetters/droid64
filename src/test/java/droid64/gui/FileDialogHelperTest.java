@@ -2,14 +2,52 @@ package droid64.gui;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Paths;
 
 import javax.swing.JFileChooser;
 
+import org.junit.After;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mockito;
 
 public class FileDialogHelperTest {
+
+	private static final String TEST_CONFIG_FILE_NAME = "test.config";
+	private File testConfigFile = null;
+	
+	@Before
+	public void setup() {
+		try {
+			var cfgFile = Paths.get(getClass().getResource(TEST_CONFIG_FILE_NAME).toURI()).toString();
+			testConfigFile = new File(cfgFile);
+			Assert.assertTrue("Settings file missing: " + TEST_CONFIG_FILE_NAME, testConfigFile.exists());
+		} catch (URISyntaxException e) {
+			Assert.fail(e.getMessage());
+		}
+	}
+	
+	/** The choosers are shared by all tests: the mocks are replaced by real ones again */
+	@After
+	public void realChoosers() {
+		FileDialogHelper.setChoosers(null, null, null);
+	}
+
+	/** A chooser which says a file was chosen, but has none, gives no file, not a file called null */
+	@Test
+	public void testApprovedWithoutFile() {
+		var chooser = Mockito.mock(JFileChooser.class);
+		Mockito.when(chooser.showSaveDialog(Mockito.any())).thenReturn(JFileChooser.APPROVE_OPTION);
+		Mockito.when(chooser.showOpenDialog(Mockito.any())).thenReturn(JFileChooser.APPROVE_OPTION);
+		FileDialogHelper.setChoosers(chooser, chooser, chooser);
+		Assert.assertNull(FileDialogHelper.openTextFileDialog(new File("."), "console.txt", true));
+		Assert.assertNull(FileDialogHelper.openTextFileDialog(new File("."), "console.txt", false));
+		Assert.assertNull(FileDialogHelper.openFontFileDialog("font", ".", "font.ttf", new String[0]));
+		Mockito.when(chooser.getSelectedFile()).thenReturn(new File("chosen.txt"));
+		Assert.assertEquals("chosen.txt", FileDialogHelper.openTextFileDialog(new File("."), "console.txt", true));
+	}
 
 	@Test
 	public void testGetDefaultFile() {
@@ -23,7 +61,7 @@ public class FileDialogHelperTest {
 
 	@Test
 	public void testGetDiskImageFileFilter() throws IOException {
-		Setting.load(new File("src/test/resources/droid64/gui/test.config"));
+		Setting.load(testConfigFile);
 		Assert.assertNotNull(FileDialogHelper.getDiskImageFileFilter());
 		Assert.assertEquals("Disk images", FileDialogHelper.getDiskImageFileFilter().getDescription());
 		Assert.assertFalse("Bad Ext", FileDialogHelper.getDiskImageFileFilter().accept(new File("test.XXX")));
@@ -46,7 +84,7 @@ public class FileDialogHelperTest {
 
 	@Test
 	public void test() {
-		JFileChooser chooserMock = Mockito.mock(JFileChooser.class);
+		var chooserMock = Mockito.mock(JFileChooser.class);
 		FileDialogHelper.setChoosers(chooserMock, chooserMock, chooserMock);
 
 		FileDialogHelper.openFontFileDialog("title", ".", "defaultName", new String[0]);
@@ -68,6 +106,7 @@ public class FileDialogHelperTest {
 		FileDialogHelper.openTextFileDialog("title", new File("."), "defaultName", true,  new String[0]);
 		FileDialogHelper.openTextFileDialog("title", new File("."), null, true,  new String[0]);
 		FileDialogHelper.openTextFileDialog(null, new File("."), null, true,  new String[0]);
-		Assert.assertEquals("null", FileDialogHelper.openTextFileDialog("title", null, null, true,  new String[0]));
+		// The mock says a file was chosen, but has none
+		Assert.assertNull(FileDialogHelper.openTextFileDialog("title", null, null, true,  new String[0]));
 	}
 }

@@ -5,6 +5,9 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -22,10 +25,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Scanner;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -57,6 +62,7 @@ import droid64.cfg.BookmarkType;
 import droid64.d64.CbmException;
 import droid64.d64.DiskImage;
 import droid64.d64.DiskImageType;
+import droid64.d64.FtpListing;
 import droid64.d64.Utility;
 import droid64.db.DaoFactory;
 import droid64.db.DaoFactoryImpl;
@@ -132,9 +138,6 @@ public class MainPanel implements Serializable {
 	private JButton delPRGButton;
 	private JButton renamePRGButton;
 
-	private JButton md5Button;
-	private JButton searchButton;
-
 	/** The plugin buttons. Used to be able to change the label from settings. */
 	private final JButton[] pluginButtons = new JButton[Setting.MAX_PLUGINS];
 	private JToggleButton consoleHideButton;
@@ -183,8 +186,8 @@ public class MainPanel implements Serializable {
 		saveDefaultValues();
 		doSettings(parent);
 		setMainWindowSize(parent);
-		diskPanel1.loadLocalDirectory(Setting.DEFAULT_IMAGE_DIR.getFile());
-		diskPanel2.loadLocalDirectory(Setting.DEFAULT_IMAGE_DIR2.getFile());
+		diskPanel1.loadLocalDirectory(Setting.DEFAULT_IMAGE_DIR.getFile(), null);
+		diskPanel2.loadLocalDirectory(Setting.DEFAULT_IMAGE_DIR2.getFile(), null);
 
 		hideConsole(Setting.HIDECONSOLE.getBoolean());
 	}
@@ -366,40 +369,30 @@ public class MainPanel implements Serializable {
 	public void setButtonState() {
 		var activePanel = getActiveDiskPanel();
 		var inactivePanel = getInactiveDiskPanel();
-		unloadDiskButton.setText(activePanel != null && activePanel.isImageLoaded() ? "Unload" : "Parent");
+		boolean imageLoaded = activePanel != null && activePanel.isImageLoaded();
+		unloadDiskButton.setText(imageLoaded ? "Unload" : "Parent");
 
-		enableButtons(activePanel != null && activePanel.isImageLoaded(), showBamButton);
-		enableButtons(activePanel!= null && activePanel.supportsDirectories(), mkdirButton);		
-		enableButtons(inactivePanel != null && (inactivePanel.isWritableImageLoaded() || (!inactivePanel.isImageLoaded() && !inactivePanel.isZipFileLoaded())), copyButton);
+		enableButtons(activePanel != null && activePanel.hasBam(), showBamButton);
+		enableButtons(activePanel!= null && activePanel.supportsDirectories(), mkdirButton);
+		enableButtons(activePanel != null && inactivePanel != null && activePanel.canCopyToOther(), copyButton);
+		setImageButtonState(activePanel);
+	}
 
-		if (activePanel != null && activePanel.isZipFileLoaded()) {
-			enableButtons(false, showBamButton, validateDiskButton, renameDiskButton, upButton, downButton, sortButton, newFileButton, delPRGButton, renamePRGButton);
-		} else if (activePanel != null && activePanel.isWritableImageLoaded()) {
-			enableButtons(true, validateDiskButton, renameDiskButton, upButton, downButton, sortButton, newFileButton, delPRGButton, renamePRGButton);
-		} else {
-			if (activePanel == null || !activePanel.isImageLoaded()) {
-				enableButtons(true, delPRGButton, renamePRGButton);
-				enableButtons(false, newFileButton, validateDiskButton, renameDiskButton, upButton, downButton, sortButton);
-			} else {
-				enableButtons(false, newFileButton, validateDiskButton, renameDiskButton, upButton, downButton, sortButton, delPRGButton, renamePRGButton);
-			}
-		}
+	/**
+	 * Enable the buttons for disk images and their files: all for a writable image, none for an archive or a read-only
+	 * image, and only delete and rename for files on the file system. The menus of the panels use the same rules.
+	 */
+	private void setImageButtonState(DiskPanel activePanel) {
+		boolean writableImage = activePanel != null && activePanel.isWritableImageLoaded();
+		enableButtons(writableImage, upButton, downButton, sortButton, newFileButton);
+		enableButtons(activePanel != null && activePanel.canRenameDisk(), renameDiskButton);
+		// Validation rebuilds the BAM, so images without one can't be validated
+		enableButtons(writableImage && activePanel.hasBam(), validateDiskButton);
+		enableButtons(activePanel != null && activePanel.canWriteFiles(), delPRGButton, renamePRGButton);
 	}
 
 	private void createOtherButtons(final JFrame parent) {
-		ActionListener pluginButtonListener = event -> {
-			var list = Setting.getExternalPrograms();
-			for (int cnt = 0; cnt < list.size(); cnt ++){
-				if (event.getSource() == pluginButtons[cnt] ){
-					var diskPanel = getActiveDiskPanel();
-					var prg = list.get(cnt);
-					if (diskPanel != null && prg != null) {
-						diskPanel.doExternalProgram(prg);
-					}
-				}
-			}
-		};
-
+		ActionListener pluginButtonListener = this::runPlugin;
 		var externalPrograms = Setting.getExternalPrograms();
 		var pluginActionButtons = Arrays.stream(ActionButton.values()).filter(b->b.isPlugin()).collect(Collectors.toList());
 		for (var i = 0; i < pluginButtons.length && i < externalPrograms.size(); i++) {
@@ -414,6 +407,19 @@ public class MainPanel implements Serializable {
 		consoleHideButton.setSelected(Setting.HIDECONSOLE.getBoolean());
 		createButton(ActionButton.SETTINGS_BUTTON, ae -> showSettings(parent));
 		createButton(ActionButton.EXIT_BUTTON, ae -> exitThisProgram());
+	}
+
+	/**
+	 * Run the external program of the plugin button which was clicked, on the active panel.
+	 */
+	private void runPlugin(ActionEvent event) {
+		var list = Setting.getExternalPrograms();
+		for (int cnt = 0; cnt < list.size(); cnt ++){
+			var prg = list.get(cnt);
+			if (event.getSource() == pluginButtons[cnt] && prg != null) {
+				withActivePanel(diskPanel -> diskPanel.doExternalProgram(prg));
+			}
+		}
 	}
 
 	private void hideConsole(boolean hide) {
@@ -436,52 +442,36 @@ public class MainPanel implements Serializable {
 	}
 
 	private void createDiskOperationButtons(final JFrame parent) {
-		createButton(ActionButton.NEW_DISK_BUTTON, ae -> {
-			var diskPanel = getActiveDiskPanel();
-			if (diskPanel != null) {
-				diskPanel.newDiskImage();
-			}
-		});
-		createButton(ActionButton.LOAD_DISK_BUTTON, ae -> {
-			var diskPanel = getActiveDiskPanel();
-			if (diskPanel != null) {
-				File imgFile = FileDialogHelper.openImageFileDialog(diskPanel.getDirectory(), null, false);
-				diskPanel.openDiskImage(imgFile, true);
-			}
-		});
+		createButton(ActionButton.NEW_DISK_BUTTON, ae -> withActivePanel(DiskPanel::newDiskImage));
+		createButton(ActionButton.LOAD_DISK_BUTTON, ae -> withActivePanel(diskPanel ->
+				diskPanel.openDiskImage(FileDialogHelper.openImageFileDialog(diskPanel.getDirectory(), null, false), true)));
 		unloadDiskButton = createButton(ActionButton.UNLOAD_DISK_BUTTON, ae -> unloadDiskImage());
-		showBamButton = createButton(ActionButton.BAM_BUTTON, ae ->  {
-			var diskPanel = getActiveDiskPanel();
-			if (diskPanel != null && diskPanel.isImageLoaded()) {
-				diskPanel.showBAM();
-			} else {
-				showErrorMessage(parent, LBL_NODISK);
-			}
-		});
-		renameDiskButton = createButton(ActionButton.RENAME_DISK_BUTTON, ae -> {
-			var diskPanel = getActiveDiskPanel();
-			if (diskPanel != null && diskPanel.isImageLoaded()) {
-				diskPanel.renameDisk();
-			} else {
-				showErrorMessage(parent, LBL_NODISK);
-				return;
-			}
-		});
-		validateDiskButton = createButton(ActionButton.VALIDATE_DISK_BUTTON, ae -> {
-			var diskPanel = getActiveDiskPanel();
-			if (diskPanel != null && diskPanel.isImageLoaded()) {
-				diskPanel.validateDisk();
-			} else {
-				showErrorMessage(parent, LBL_NODISK);
-				return;
-			}
-		});
-		createButton(ActionButton.MIRROR_BUTTON, ae -> {
-			var diskPanel = getActiveDiskPanel();
-			if (diskPanel != null) {
-				diskPanel.openOtherPanel();
-			}
-		});
+		showBamButton = createButton(ActionButton.BAM_BUTTON, ae -> withLoadedImage(parent, DiskPanel::showBAM));
+		renameDiskButton = createButton(ActionButton.RENAME_DISK_BUTTON, ae -> withLoadedImage(parent, DiskPanel::renameDisk));
+		validateDiskButton = createButton(ActionButton.VALIDATE_DISK_BUTTON, ae -> withLoadedImage(parent, DiskPanel::validateDisk));
+		createButton(ActionButton.MIRROR_BUTTON, ae -> withActivePanel(DiskPanel::openOtherPanel));
+	}
+
+	/**
+	 * Do something with the active panel, when there is one.
+	 */
+	private void withActivePanel(Consumer<DiskPanel> action) {
+		var diskPanel = getActiveDiskPanel();
+		if (diskPanel != null) {
+			action.accept(diskPanel);
+		}
+	}
+
+	/**
+	 * Do something with the active panel when it shows a disk image, otherwise tell that no disk is loaded.
+	 */
+	private void withLoadedImage(JFrame parent, Consumer<DiskPanel> action) {
+		var diskPanel = getActiveDiskPanel();
+		if (diskPanel != null && diskPanel.isImageLoaded()) {
+			action.accept(diskPanel);
+		} else {
+			showErrorMessage(parent, LBL_NODISK);
+		}
 	}
 
 	private void createViewFileButtons() {
@@ -515,87 +505,32 @@ public class MainPanel implements Serializable {
 	}
 
 	private void createFileOperationButtons(final JFrame parent) {
-		upButton = createButton(ActionButton.UP_BUTTON, event -> {
-			var diskPanel = getActiveDiskPanel();
-			if (upButton.getActionCommand().equals(event.getActionCommand())) {
-				if (diskPanel != null && diskPanel.isImageLoaded()) {
-					diskPanel.moveFile(true);
-				} else {
-					appendConsole(Utility.getMessage(Resources.DROID64_ERROR_NOIMAGEMOUNTED));
-				}
-			}
-		});
-		downButton = createButton(ActionButton.DOWN_BUTTON, event -> {
-			var diskPanel = getActiveDiskPanel();
-			if (downButton.getActionCommand().equals(event.getActionCommand())) {
-				if (diskPanel != null && diskPanel.isImageLoaded()) {
-					diskPanel.moveFile(false);
-				} else {
-					appendConsole(Utility.getMessage(Resources.DROID64_ERROR_NOIMAGEMOUNTED));
-				}
-			}
-		});
-		sortButton = createButton(ActionButton.SORT_FILES_BUTTON, event -> {
-			if (sortButton.getActionCommand().equals(event.getActionCommand())) {
-				var diskPanel = getActiveDiskPanel();
-				if (diskPanel != null) {
-					diskPanel.sortFiles();
-				}
-			}
-		});
+		upButton = createButton(ActionButton.UP_BUTTON, event -> moveFile(true));
+		downButton = createButton(ActionButton.DOWN_BUTTON, event -> moveFile(false));
+		sortButton = createButton(ActionButton.SORT_FILES_BUTTON, event -> withActivePanel(DiskPanel::sortFiles));
 		copyButton = createButton(ActionButton.COPY_FILE_BUTTON, event -> {
-			if (copyButton.getActionCommand().equals(event.getActionCommand())) {
-				var disk1 = getActiveDiskPanel();
-				var disk2 = getInactiveDiskPanel();
-				if (disk1 != null && disk2 != null) {
-					disk1.copyFile();
-				}
+			if (getInactiveDiskPanel() != null) {
+				withActivePanel(DiskPanel::copyFile);
 			}
 		});
-		renamePRGButton = createButton(ActionButton.RENAME_FILE_BUTTON, event -> {
-			if (renamePRGButton.getActionCommand().equals(event.getActionCommand())) {
-				var diskPanel = getActiveDiskPanel();
-				if (diskPanel != null) {
-					diskPanel.renameFile();
-				}
-			}
-		});
-		delPRGButton = createButton(ActionButton.DELETE_FILE_BUTTON, event -> {
-			if (delPRGButton.getActionCommand().equals(event.getActionCommand())) {
-				var diskPanel = getActiveDiskPanel();
-				if (diskPanel != null) {
-					diskPanel.deleteFile();
-				}
-			}
-		});
-		newFileButton = createButton(ActionButton.NEW_FILE_BUTTON, event -> {
-			if (newFileButton.getActionCommand().equals(event.getActionCommand())) {
-				var diskPanel = getActiveDiskPanel();
-				if (diskPanel != null && diskPanel.isImageLoaded()) {
-					diskPanel.newFile();
-				} else {
-					showErrorMessage(parent, LBL_NODISK);
-				}
-			}
-		});
-		mkdirButton = createButton(ActionButton.MKDIR_BUTTON, event -> {
-			if (mkdirButton.getActionCommand().equals(event.getActionCommand())) {
-				var diskPanel = getActiveDiskPanel();
-				if (diskPanel != null ) {
-					diskPanel.mkdir();
-				}
-			}
-		});
-		md5Button = createButton(ActionButton.MD5_BUTTON, event -> {
-			if (md5Button.getActionCommand().equals(event.getActionCommand()) && getActiveDiskPanel() != null ) {
-				getActiveDiskPanel().calcMd5Checksum();
-			}
-		});
-		searchButton = createButton(ActionButton.SEARCH_BUTTON, event -> {
-			if (searchButton.getActionCommand().equals(event.getActionCommand())) {
-				new SearchPanel(DroiD64.PROGNAME + " - Search", this).showDialog();
-			}
-		});
+		renamePRGButton = createButton(ActionButton.RENAME_FILE_BUTTON, event -> withActivePanel(DiskPanel::renameFile));
+		delPRGButton = createButton(ActionButton.DELETE_FILE_BUTTON, event -> withActivePanel(DiskPanel::deleteFile));
+		newFileButton = createButton(ActionButton.NEW_FILE_BUTTON, event -> withLoadedImage(parent, DiskPanel::newFile));
+		mkdirButton = createButton(ActionButton.MKDIR_BUTTON, event -> withActivePanel(DiskPanel::mkdir));
+		createButton(ActionButton.MD5_BUTTON, event -> withActivePanel(DiskPanel::calcMd5Checksum));
+		createButton(ActionButton.SEARCH_BUTTON, event -> new SearchPanel(DroiD64.PROGNAME + " - Search", this).showDialog());
+	}
+
+	/**
+	 * Move the selected file in the directory of the disk image, or tell that no image is loaded.
+	 */
+	private void moveFile(boolean up) {
+		var diskPanel = getActiveDiskPanel();
+		if (diskPanel != null && diskPanel.isImageLoaded()) {
+			diskPanel.moveFile(up);
+		} else {
+			appendConsole(Utility.getMessage(Resources.DROID64_ERROR_NOIMAGEMOUNTED));
+		}
 	}
 
 	private JPanel createConsolePanel() {
@@ -606,6 +541,7 @@ public class MainPanel implements Serializable {
 		var popMenu = new JPopupMenu();
 		GuiHelper.addMenuItem(popMenu, Resources.DROID64_MENU_PROGRAM_CLEARCONSOLE, 'c', event -> consoleText.setText(Utility.EMPTY));
 		GuiHelper.addMenuItem(popMenu, Resources.DROID64_MENU_PROGRAM_SAVECONSOLE, 'a', event -> saveConsole());
+		GuiHelper.addMenuItem(popMenu, Resources.DROID64_MENU_PROGRAM_COPYCONSOLE, 'y', event -> copyConsole());
 
 		consoleText.setEditable(false);
 		consoleText.setFont(new Font(Font.MONOSPACED, Font.PLAIN, consoleText.getFont().getSize()));
@@ -656,8 +592,6 @@ public class MainPanel implements Serializable {
 			var cmd = event.getActionCommand();
 			if (Resources.DROID64_MENU_HELP_ABOUT.equals(cmd)) {
 				showHelp();
-			} else if (Resources.DROID64_MENU_HELP_TODO.equals(cmd)) {
-				new BugsPanel().showDialog(parent);
 			} else if (Resources.DROID64_MENU_HELP_RELEASENOTES.equals(cmd)) {
 				new TextViewPanel(this).show(getReleaseNotes(), DroiD64.PROGNAME, Utility.getMessage(Resources.DROID64_MENU_HELP_RELEASENOTES), Utility.MIMETYPE_HTML);
 			} else if (Resources.DROID64_MENU_HELP_MANUAL.equals(cmd)) {
@@ -674,7 +608,6 @@ public class MainPanel implements Serializable {
 			}
 		};
 		menu.add(GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_HELP_ABOUT, 'a', listener));
-		menu.add(GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_HELP_TODO, 'b', listener));
 		menu.add(GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_HELP_RELEASENOTES, 'r', listener));
 		menu.add(GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_HELP_MANUAL, 'm', listener));
 		menu.add(GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_HELP_CONTACT, 'c', listener));
@@ -693,9 +626,24 @@ public class MainPanel implements Serializable {
 		menu.addSeparator();
 		GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_PROGRAM_CLEARCONSOLE, 'c', event -> consoleText.setText(Utility.EMPTY));
 		GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_PROGRAM_SAVECONSOLE, 'a', event -> saveConsole());
+		GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_PROGRAM_COPYCONSOLE, 'y', event -> copyConsole());
 		menu.addSeparator();
 		GuiHelper.addMenuItem(menu, Resources.DROID64_MENU_PROGRAM_EXIT, 'x', event -> exitThisProgram());
 		return menu;
+	}
+
+	/**
+	 * Copy the selected text in the console, or all of it, to the clipboard.
+	 */
+	private void copyConsole() {
+		var selected = consoleText.getSelectedText();
+		var text = selected != null && !selected.isEmpty() ? selected : consoleText.getText();
+		if (BrowserSupport.IN_BROWSER) {
+			// Java's clipboard in the browser only works within DroiD64, so the page copies it
+			BrowserSupport.copyToClipboard(text);
+		} else {
+			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+		}
 	}
 
 	private void saveConsole() {
@@ -750,14 +698,15 @@ public class MainPanel implements Serializable {
 				var name = GuiHelper.getStringDialog(getParent(), "Add bookmark", "Name of bookmark", f.getName());
 				if (!Utility.isEmpty(name)) {
 					var b = new Bookmark();
-					b.setPath(f.getAbsolutePath());
+					// An FTP URL is kept as it is: as a file, ftp:// would become a local path
+					b.setPath(FtpListing.isFtpUrl(p) ? p.trim() : f.getAbsolutePath());
 					b.setName(name);
 					b.setCreated(new Date());
 					b.setBookmarkType(Setting.isImageFileName(f) ? BookmarkType.DISKIMAGE : BookmarkType.DIRECTORY);
 					b.setSelectedNo(dp.getSelectedRow());
 					b.setPluginNo(-1);
 					b.setDiskImageType(dp.getDiskImageType());
-					b.setZipped(dp.isZipFileLoaded());
+					b.setZipped(dp.hasArchiveLoaded());
 					bt.addEntry(b, null);
 					createBookmarkMenu();
 				}
@@ -903,7 +852,7 @@ public class MainPanel implements Serializable {
 	 * Apply settings to GUI
 	 */
 	private void doSettings(JFrame parent ) {
-		setLookAndFeel(parent, Setting.LOOK_AND_FEEL.getString());
+		setLookAndFeel(parent);
 		searchMenu.setEnabled(Setting.USE_DB.getBoolean());
 		searchMenu.setVisible(Setting.USE_DB.getBoolean());
 		setDefaultFonts();
@@ -916,6 +865,10 @@ public class MainPanel implements Serializable {
 				DaoFactoryImpl.initialize(Setting.JDBC_DRIVER.getString(), Setting.JDBC_URL.getString(),
 						Setting.JDBC_USER.getString(), Setting.JDBC_PASS.getString(),
 						Setting.MAX_ROWS.getInteger(), Setting.JDBC_LIMIT_TYPE.getInteger());
+				int updated = DaoFactory.getDaoFactory().getDiskDao().updateOldFileNames();
+				if (updated > 0) {
+					appendConsole("Updated " + updated + " file names in the database to show the left arrow as _ and pi as ~.");
+				}
 			} catch (DatabaseException e) {	//NOSONAR
 				appendConsole("Load settings failed: "+e.getMessage());
 			}
@@ -936,7 +889,7 @@ public class MainPanel implements Serializable {
 		new ShowHelpPanel().showDialog(parent);
 	}
 
-	private void setLookAndFeel(JFrame parent, String lookAndFeel){
+	private void setLookAndFeel(JFrame parent){
 
 		GuiHelper.getLookAndFeels().stream()
 			.filter(f->f.getClassName().equals(Setting.LOOK_AND_FEEL.getString()))
@@ -1043,7 +996,8 @@ public class MainPanel implements Serializable {
 
 		appendConsole("Scanning " + dir);
 		int diskCount = 0;
-		try (var stream = Files.newDirectoryStream(dir.toPath(), p -> !p.getFileName().startsWith("."))) {
+		// Not hidden files. Path.startsWith compares whole names, so the name is compared as a string.
+		try (var stream = Files.newDirectoryStream(dir.toPath(), p -> !p.getFileName().toString().startsWith("."))) {
 			Stream.Builder<Path> builder = Stream.builder();
 			stream.forEach(builder::add);
 			var files = builder.build().sorted().map(Path::toFile).collect(Collectors.toList());
@@ -1077,6 +1031,14 @@ public class MainPanel implements Serializable {
 		} catch (DatabaseException | CbmException e) {	//NOSONAR
 			appendConsole(file +" : "+e.getMessage());
 		}
+	}
+
+	/**
+	 * @return the button of the action, or null when it has none
+	 */
+	AbstractButton getButton(ActionButton action) {
+		var button = buttonMap.get(action);
+		return button instanceof AbstractButton ? (AbstractButton) button : null;
 	}
 
 	public void setPluginButtonLabel(int num, String label) {

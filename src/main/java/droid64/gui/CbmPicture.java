@@ -3,10 +3,12 @@ package droid64.gui;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.stream.IntStream;
 
 import javax.imageio.ImageIO;
+
+import droid64.d64.ADF;
+import droid64.d64.Utility;
 
 /**
  * <pre style='font-family:sans-serif;'>
@@ -39,6 +41,8 @@ public class CbmPicture {
 	/** Image data */
 	private final byte[] data;
 	private final String name;
+	/** Every how many pixels the image was read, 1 for all of them, when it is larger than the heap allows */
+	private int subsampling = 1;
 	/** C64 color map */
 	private static final int[] COLORS = {
 			0x000000, 0xffffff, 0x68372b, 0x70a4b2, 0x6f3d86, 0x588d43, 0x352879, 0xb8c76f,
@@ -49,6 +53,10 @@ public class CbmPicture {
 	private static final int KOALA_BACKGROUND = 0x2710;
 	private static final int KOALA_RLE_BYTE = 0xfe;
 	private static final int KOALA_SIZE = 10003;
+	/** Koala pictures can have some bytes after them, but not more than a few blocks */
+	private static final int MAX_KOALA_SIZE = 2 * KOALA_SIZE;
+	/** The bytes of a pixel of a read image, at most */
+	private static final int BYTES_PER_PIXEL = 4;
 
 	/**
 	 * Constructor.
@@ -60,7 +68,7 @@ public class CbmPicture {
 		this.name = name;
 		if (data == null || data.length == 0) {
 			this.data = new byte[0];
-		} else if (data.length < KOALA_SIZE && !isGif(data) && !isJpeg(data) && !isPng(data)) {
+		} else if (data.length < KOALA_SIZE && !isGif(data) && !isJpeg(data) && !isPng(data) && !isIffFile(data)) {
 			this.data = decompress(data);
 		} else {
 			this.data = data;
@@ -72,17 +80,30 @@ public class CbmPicture {
 	 * @throws IOException when error
 	 */
 	public BufferedImage getImage() throws IOException {
+		return getImage(-1);
+	}
+
+	/**
+	 * @param heap the bytes of heap which can be used, or -1 for the heap DroiD64 has
+	 * @return BufferedImage of the image data. A GIF, JPEG or PNG image which would need more than half of the heap
+	 * is read with every second, third and so on pixel, see {@link #getSubsampling()}.
+	 * @throws IOException when error
+	 */
+	BufferedImage getImage(long heap) throws IOException {
 		final BufferedImage image;
 		if (isGif(data) || isJpeg(data) || isPng(data)) {
-			InputStream in = new ByteArrayInputStream(data);
-			image = ImageIO.read(in);
-			in.close();
+			image = readImage(heap);
+		} else if (isIffFile(data)) {			
+			image = new IffFile(data).getIlbmImage();
 		} else {
 			image = new BufferedImage(320, 200, BufferedImage.TYPE_INT_RGB);
 			boolean colorMode = true;
 			int[] colors = new int[4];
 			if (data.length < KOALA_SIZE) {
 				return image;
+			} else if (data.length > MAX_KOALA_SIZE) {
+				// Much larger than a Koala picture, so another kind of file
+				throw new IOException("Not a picture which can be shown: " + getName());
 			}
 			int background = data[KOALA_BACKGROUND + 2] & 0x0f;
 			colors[0] = COLORS[background];
@@ -96,6 +117,10 @@ public class CbmPicture {
 					IntStream.range(0, 8).forEach(k -> setPixelOctet(row, col, k, colorMode, colors, image));
 				})
 			);
+		}
+		if (image == null) {
+			// Like a GIF, JPEG or PNG file which can't be read, or an IFF file which is not a picture
+			throw new IOException("Not a picture which can be shown: " + getName());
 		}
 		return image;
 	}
@@ -187,17 +212,68 @@ public class CbmPicture {
 		if (data.length < 4) {
 			return false;
 		}
-		return (data[0] & 0xff) == 0xff && (data[1] & 0xff) == 0xd8
-				&& (data[data.length - 2] & 0xff) == 0xff && (data[data.length - 1] & 0xff) == 0xd9;
+		// The start of image marker, and the next marker. Not the end, as cameras can put more data after the image.
+		return (data[0] & 0xff) == 0xff && (data[1] & 0xff) == 0xd8 && (data[2] & 0xff) == 0xff;
 	}
 
 	private boolean isPng(byte[] data) {
 		final byte[] pngMatch = new byte[] { (byte)(0x89 & 0xff), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
 		return byteArrayStartsWith(data, pngMatch);
 	}
-
+	
+	public static boolean isIffFile(byte[] data) {
+		return data.length >= 20 && ADF.getInt32(data, 0) == IffFile.FORM_TAG;
+	}
+	
 	public String getName() {
 		return name;
+	}
+
+	/** @return every how many pixels the image was read: 1 for all of them, 2 or more when the heap was too small */
+	public int getSubsampling() {
+		return subsampling;
+	}
+
+	/**
+	 * Read a GIF, JPEG or PNG image, after its size, so one which would need more than half of the heap is read with
+	 * fewer pixels, instead of running out of memory.
+	 * @return the image, or null when it can't be read
+	 */
+	private BufferedImage readImage(long heap) throws IOException {
+		try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
+			var readers = ImageIO.getImageReaders(in);
+			if (in == null || !readers.hasNext()) {
+				return null;
+			}
+			var reader = readers.next();
+			try {
+				reader.setInput(in);
+				long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
+				subsampling = getSubsampling(pixels, heap >= 0 ? heap : Utility.getAvailableHeap(pixels * BYTES_PER_PIXEL * 2));
+				var param = reader.getDefaultReadParam();
+				if (subsampling > 1) {
+					param.setSourceSubsampling(subsampling, subsampling, 0, 0);
+				}
+				return reader.read(0, param);
+			} finally {
+				reader.dispose();
+			}
+		}
+	}
+
+	/**
+	 * @param pixels the pixels of an image
+	 * @param heap the bytes of heap which can be used
+	 * @return every how many pixels in each direction to read, so the image, at 4 bytes for each pixel, needs at most
+	 * half of the heap
+	 */
+	static int getSubsampling(long pixels, long heap) {
+		long budget = Math.max(1, heap / 2);
+		int step = 1;
+		while (pixels * BYTES_PER_PIXEL / ((long) step * step) > budget) {
+			step++;
+		}
+		return step;
 	}
 
 }

@@ -10,7 +10,7 @@ public class RenameResultTest {
 
 	@Test
 	public void test() {
-		RenameResult result = new RenameResult();
+		var result = new RenameResult();
 		result.setCompressedDisk(false);
 		result.setCpmDisk(false);
 		result.setDiskID("id");

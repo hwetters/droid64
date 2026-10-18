@@ -2,6 +2,8 @@ package droid64.db;
 
 import java.io.Serializable;
 
+import droid64.d64.DiskImageType;
+
 /**
  * Class to keep one row returned from the search query.
  * @author Henrik
@@ -16,29 +18,21 @@ public class SearchResultRow implements Serializable {
 	private String type;
 	private Integer size;
 	private String hostName;
+	private DiskImageType imageType;
 
 	/**
-	 * Constructor.
-	 * @param path String
-	 * @param disk String
-	 * @param label String
-	 * @param file String
-	 * @param type String
-	 * @param size Integer
-	 * @param hostName String
+	 * @param disk the disk image
+	 * @param file the file in it which was found
 	 */
-	public SearchResultRow(String path, String disk, String label, String file, String type, Integer size, String hostName) {
-		this.path = path;
-		this.disk = disk;
-		this.label = label;
-		this.file = file;
-		this.type = type;
-		this.size = size;
-		this.hostName = hostName;
-	}
-
 	public SearchResultRow(Disk disk, DiskFile file) {
-		this(disk.getFilePath(), disk.getFileName(), disk.getLabel(), file.getName(), file.getFileTypeString(), Integer.valueOf(file.getSize()), disk.getHostName());
+		this.path = disk.getFilePath();
+		this.disk = disk.getFileName();
+		this.label = disk.getLabel();
+		this.file = file.getName();
+		this.type = file.getFileTypeString();
+		this.size = Integer.valueOf(file.getSize());
+		this.hostName = disk.getHostName();
+		this.imageType = disk.getImageType();
 	}
 
 	public String getPath() {
@@ -97,6 +91,14 @@ public class SearchResultRow implements Serializable {
 		this.hostName = hostName;
 	}
 
+	public DiskImageType getImageType() {
+		return imageType;
+	}
+
+	public void setImageType(DiskImageType imageType) {
+		this.imageType = imageType;
+	}
+
 	@Override
 	public String toString() {
 		return new StringBuilder()
@@ -108,6 +110,7 @@ public class SearchResultRow implements Serializable {
 		.append(" .type=").append(type)
 		.append(" .size=").append(size)
 		.append(" .hostName=").append(hostName)
+		.append(" .imageType=").append(imageType)
 		.append(']').toString();
 	}
 }

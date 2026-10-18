@@ -42,7 +42,7 @@ public class OldParameter {
 	private static final String LF = "\n";
 	private static final String EQ = "=";
 	private static final String DOT = ".";
-	private static final String STRING_LIST_SPLIT_EXPR = "\\s*[;]\\s*";
+	private static final String STRING_LIST_SPLIT_EXPR = "\\s*;\\s*";
 
 	private final String name;
 	private final ParameterType type;
@@ -301,17 +301,17 @@ public class OldParameter {
 	public String getParamAsString() {
 		switch (type) {
 		case COLOR :
-			Color c = getColorValue();
+			var c = getColorValue();
 			return name + EQ + c.getRed() + ',' + c.getGreen() + ',' + c.getBlue() + LF;
 		case FONT:
 			return name + EQ + getFontAsString(getFontValue()) + LF;
 		case STRING_LIST:
 			return name + EQ + getStringListParamAsString() + LF;
 		case INDEXED_STRING:
-			List<String> list = getIndexedStringValue();
-			StringBuilder buf = new StringBuilder();
+			var list = getIndexedStringValue();
+			var buf = new StringBuilder();
 			for (int i=0; i<list.size(); i++) {
-				buf.append(name + DOT + i + EQ + list.get(i) + LF);
+				buf.append(name).append(DOT).append(i).append(EQ).append(list.get(i)).append(LF);
 			}
 			return buf.toString();
 		default:

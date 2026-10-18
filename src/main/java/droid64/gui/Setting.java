@@ -37,17 +37,20 @@ import droid64.d64.Utility;
 
 public enum Setting {
 	// The settings definitions
+	ASK_OVERWRITE("ask_overwrite",               ParameterType.BOOLEAN,          Boolean.TRUE),
 	ASK_QUIT("ask_quit",                         ParameterType.BOOLEAN,          Boolean.TRUE),
 	BOOKMARK_BAR("bookmark_bar",                 ParameterType.BOOLEAN,          Boolean.TRUE),
 	BORDER_ACTIVE("color_border_active",         ParameterType.COLOR,            Color.RED),
 	BORDER_INACTIVE("color_border_inactive",     ParameterType.COLOR,            Color.GRAY),
 	COLOUR("colour",                             ParameterType.INTEGER,          Integer.valueOf(0)),
-	DEFAULT_IMAGE_DIR("default_image_dir",       ParameterType.FILE,             System.getProperty("user.home")),
-	DEFAULT_IMAGE_DIR2("default_image_dir2",     ParameterType.FILE,             System.getProperty("user.home")),
+	DEFAULT_IMAGE_DIR("default_image_dir",       ParameterType.FILE,             System.getProperty(Setting.USER_HOME_PROPERTY)),
+	DEFAULT_IMAGE_DIR2("default_image_dir2",     ParameterType.FILE,             System.getProperty(Setting.USER_HOME_PROPERTY)),
 	DIR_BG("color_dir_bg",                       ParameterType.COLOR,            new Color( 64, 64, 224)),
 	DIR_FG("color_dir_fg",                       ParameterType.COLOR,            new Color(160,160, 255)),
 	DIR_CPM_BG("color_dir_cpm_bg",               ParameterType.COLOR,            new Color( 16,  16,  16)),
 	DIR_CPM_FG("color_dir_cpm_fg",               ParameterType.COLOR,            new Color(192, 255, 192)),
+	DIR_AMIGA_BG("color_dir_amiga_bg",           ParameterType.COLOR,            new Color( 16,  16,  16)),
+	DIR_AMIGA_FG("color_dir_amiga_fg",           ParameterType.COLOR,            new Color(192, 255, 192)),
 	DIR_LOCAL_BG("color_dir_local_bg",           ParameterType.COLOR,            new JPanel().getBackground()),
 	DIR_LOCAL_FG("color_dir_local_fg",           ParameterType.COLOR,            new JPanel().getForeground()),
 	EXT_REMOVAL("ext_removal",                   ParameterType.STRING_LIST,      Arrays.asList(".prg;.seq".split(Setting.DELIM))),
@@ -65,8 +68,8 @@ public enum Setting {
 	ROW_HEIGHT("row_height",                     ParameterType.INTEGER,          Integer.valueOf(10)),
 	LOCAL_ROW_HEIGHT("local_row_height",         ParameterType.INTEGER,          Integer.valueOf(10)),
 	USE_DB("use_database",                       ParameterType.BOOLEAN,          Boolean.FALSE),
-	LOOK_AND_FEEL("look_and_feel",               ParameterType.STRING,           "javax.swing.plaf.metal.MetalLookAndFeel"),
-	PLUGIN_COMMAND("plugin_command",             ParameterType.INDEXED_STRING,   Utility.makeList( "d64copy", "x64", "128", "cbmctrl", "xpet", "x64", "x64" )),
+	LOOK_AND_FEEL("look_and_feel",               ParameterType.STRING,           Setting.DEFAULT_LOOK_AND_FEEL_CLASS),
+	PLUGIN_COMMAND("plugin_command",             ParameterType.INDEXED_STRING,   Utility.makeList( "d64copy", "x64", "x128", "cbmctrl", "xpet", "x64", "x64" )),
 	PLUGIN_ARGUMENTS("plugin_arguments",         ParameterType.INDEXED_STRING,   Utility.makeList( "{Image} 8", Setting.VICE_PLUGIN_ARGS, Setting.VICE_PLUGIN_ARGS, Setting.VICE_PLUGIN_ARGS, "-drive8type {DriveType} -model 8032 {ImageFiles}", "-fs8convertp00 {Files}", "-fs8 {Image}" )),
 	PLUGIN_DESCRIPTION("plugin_description",     ParameterType.INDEXED_STRING,   Utility.makeList( "Transfer this disk image to a real floppy.", "Invoke VICE 64 emulator with this disk image", "Invoke VICE 128 emulator with this disk image", "List files using OpenCBM", "VICE PET emulator", "VICE program", "VICE FS" )),
 	PLUGIN_LABEL("plugin_label",                 ParameterType.INDEXED_STRING,   Utility.makeList( "d64copy", "VICE 64", "VICE 128", "CBM dir", "VICE PET", "VICE prg", "VICE fs" )),
@@ -81,6 +84,9 @@ public enum Setting {
 	FILE_EXT_D88("file_ext_d88",                 ParameterType.STRING_LIST,      Arrays.asList(".d88".split(Setting.DELIM)) ),
 	FILE_EXT_D90("file_ext_d90",                 ParameterType.STRING_LIST,      Arrays.asList(".d90".split(Setting.DELIM)) ),
 	FILE_EXT_LNX("file_ext_lnx",                 ParameterType.STRING_LIST,      Arrays.asList(".lnx".split(Setting.DELIM)) ),
+	FILE_EXT_ADF("file_ext_adf",                 ParameterType.STRING_LIST,      Arrays.asList(".adf".split(Setting.DELIM)) ),
+	FILE_EXT_FAT12("file_ext_fat12",               ParameterType.STRING_LIST,      Arrays.asList(".img;.ima".split(Setting.DELIM)) ),
+	FILE_EXT_RDSK("file_ext_rdsk",               ParameterType.STRING_LIST,      Arrays.asList(".rdsk;.hdf".split(Setting.DELIM)) ),
 	FILE_EXT_D64_GZ("file_ext_d64_gz",           ParameterType.STRING_LIST,      Arrays.asList(".d64.gz".split(Setting.DELIM)) ),
 	FILE_EXT_D67_GZ("file_ext_d67_gz",           ParameterType.STRING_LIST,      Arrays.asList(".d67.gz".split(Setting.DELIM)) ),
 	FILE_EXT_D71_GZ("file_ext_d71_gz",           ParameterType.STRING_LIST,      Arrays.asList(".d71.gz".split(Setting.DELIM)) ),
@@ -91,9 +97,13 @@ public enum Setting {
 	FILE_EXT_D88_GZ("file_ext_d88_gz",           ParameterType.STRING_LIST,      Arrays.asList(".d88.gz".split(Setting.DELIM)) ),
 	FILE_EXT_D90_GZ("file_ext_d90_gz",           ParameterType.STRING_LIST,      Arrays.asList(".d90.gz".split(Setting.DELIM)) ),
 	FILE_EXT_LNX_GZ("file_ext_lnx_gz",           ParameterType.STRING_LIST,      Arrays.asList(".lnx.gz".split(Setting.DELIM)) ),
+	FILE_EXT_ADF_GZ("file_ext_adf_gz",           ParameterType.STRING_LIST,      Arrays.asList(".adf.gz".split(Setting.DELIM)) ),
+	FILE_EXT_FAT12_GZ("file_ext_fat12_gz",           ParameterType.STRING_LIST,      Arrays.asList(".img.gz;.ima.gz".split(Setting.DELIM)) ),
+	FILE_EXT_RDSK_GZ("file_ext_rdsk_gz",         ParameterType.STRING_LIST,      Arrays.asList(".rdsk.gz;.hdf.gz".split(Setting.DELIM)) ),
 	SYS_FONT("sys_font",                         ParameterType.FONT,             new JPanel().getFont()),
 	CONSOLE_FONT("console_font",                 ParameterType.FONT,             new JPanel().getFont()),
-	CBM_FONT("cbm_font",                         ParameterType.FONT,             (Font) null);
+	CBM_FONT("cbm_font",                         ParameterType.FONT,             (Font) null),
+	ADF_FONT("adf_font",                         ParameterType.FONT,             (Font) null);
 	
 	// Setting attributes
 	public final String id;
@@ -106,9 +116,11 @@ public enum Setting {
 	private static final String LF = "\n";
 	private static final String EQ = "=";
 	private static final String DOT = ".";
-	private static final String STRING_LIST_SPLIT_EXPR = "\\s*[;]\\s*";
+	private static final String STRING_LIST_SPLIT_EXPR = "\\s*;\\s*";
 	// For convenience
-	private static final String USER_HOME = System.getProperty("user.home");
+	/** Constants used by the settings above are qualified with the class: the settings are made before the fields are set, except constants. */
+	private static final String USER_HOME_PROPERTY = "user.home";
+	private static final String USER_HOME = System.getProperty(USER_HOME_PROPERTY);
 	private static final String VICE_PLUGIN_ARGS = "-drive8type {DriveType} {ImageFiles}";
 	private static final String JDBC_DEFAULT_DRIVER = "com.mysql.cj.jdbc.Driver";
 	private static final String JDBC_DEFAULT_URL = "jdbc:mysql://localhost:3306/droid64";
@@ -120,6 +132,7 @@ public enum Setting {
 	/** Default name of bookmark settings file (without path). */
 	private static final String DEFAULT_BOOKMARK_FILE_NAME = ".droid64_book.xml";
 	public static final int MAX_PLUGINS = 8;
+
 	/**
 	 * Constructor
 	 * @param id the id of the parameter
@@ -158,7 +171,11 @@ public enum Setting {
 		if (obj instanceof Font) {
 			return (Font) obj;
 		} else if (type == ParameterType.FONT && defaultValue == null && value == null) {
-			value = getCommodoreFont();
+			if (name().equals(ADF_FONT.name())) {
+				value = getAdfFont();
+			} else {
+				value = getCommodoreFont();				
+			}
 			return (Font) value;
 		}
 		return null;
@@ -183,77 +200,96 @@ public enum Setting {
 	protected void set(Object value) {
 		switch(type) {
 		case STRING_LIST:
-			if (value instanceof Collection<?>) {
-				this.value = Utility.cloneList((Collection<?>)value);
-			} else if (value instanceof String) {
-				this.value = this.parseStringList((String) value);
-			} else if (value instanceof String[]) {
-				this.value = Arrays.asList(value);
-			} else {
-				this.value = new ArrayList<String>();
-			}
+			this.value = toStringList(value);
 			break;
 		case INDEXED_STRING:
 			this.value = value instanceof List<?> ? Utility.cloneList((List<?>)value): new ArrayList<String>();
 			break;
 		case COLOR:
-			if (value instanceof Color) {
-				this.value = value;
-			} else if (value instanceof String) {
-				this.value = parseColor((String) value);
-			} else if (value instanceof Integer) {
-				this.value = new Color((Integer) value);
-			} else {
-				this.value = defaultValue;
-			}
+			this.value = toColor(value);
 			break;
 		case FONT:
 			this.value = value instanceof Font ? value : defaultValue;
 			break;
 		case BOOLEAN:
-			if (value instanceof Boolean || value == null) {
-				this.value = Boolean.TRUE.equals(value);
-			} else if (value instanceof String) {
-				this.value = parseBoolean((String)value);
-			} else if (value instanceof Integer) {
-				this.value = ((Integer)value).intValue() == 0;
-			} else {
-				this.value = defaultValue;
-			}
+			this.value = toBoolean(value);
 			break;
 		case STRING:
-			if (value instanceof String) {
-				this.value = value;
-			} else if (value == null) {
-				this.value = defaultValue;
-			} else {
-				this.value = String.valueOf(value);
-			}
+			this.value = toStringValue(value);
 			break;
 		case INTEGER:
-			if (value instanceof Integer) {
-				this.value = value;
-			} else if (value instanceof String) {
-				this.value = parseInteger((String) value);
-			} else {
-				this.value = defaultValue;
-			}
+			this.value = toInteger(value);
 			break;
 		case FILE:
-			if (value instanceof File) {
-				this.value = value;
-			} else if (value instanceof Path) {
-				this.value = ((Path)value).toFile();
-			} else if (value instanceof String) {
-				this.value = new File((String)value);
-			} else {
-				this.value = defaultValue;
-			}
+			this.value = toFile(value);
 			break;
 		default:
 			this.value = value;
 			break;
 		}
+	}
+
+	private Object toStringList(Object value) {
+		if (value instanceof Collection<?>) {
+			return Utility.cloneList((Collection<?>)value);
+		} else if (value instanceof String) {
+			return this.parseStringList((String) value);
+		} else if (value instanceof String[]) {
+			// The strings, not a list with the array
+			return new ArrayList<>(Arrays.asList((String[]) value));
+		}
+		return new ArrayList<String>();
+	}
+
+	private Object toColor(Object value) {
+		if (value instanceof Color) {
+			return value;
+		} else if (value instanceof String) {
+			return parseColor((String) value);
+		} else if (value instanceof Integer) {
+			return new Color((Integer) value);
+		}
+		return defaultValue;
+	}
+
+	private Object toBoolean(Object value) {
+		if (value instanceof Boolean || value == null) {
+			return Boolean.TRUE.equals(value);
+		} else if (value instanceof String) {
+			return parseBoolean((String)value);
+		} else if (value instanceof Integer) {
+			return ((Integer)value).intValue() != 0;
+		}
+		return defaultValue;
+	}
+
+	private Object toStringValue(Object value) {
+		if (value instanceof String) {
+			return value;
+		} else if (value == null) {
+			return defaultValue;
+		}
+		return String.valueOf(value);
+	}
+
+	private Object toInteger(Object value) {
+		if (value instanceof Integer) {
+			return value;
+		} else if (value instanceof String) {
+			return parseInteger((String) value);
+		}
+		return defaultValue;
+	}
+
+	private Object toFile(Object value) {
+		if (value instanceof File) {
+			return value;
+		} else if (value instanceof Path) {
+			return ((Path)value).toFile();
+		} else if (value instanceof String) {
+			return new File((String)value);
+		}
+		return defaultValue;
 	}
 	/** Reset parameter to default value */
 	public void reset() {
@@ -297,7 +333,8 @@ public enum Setting {
 		}
 	}
 	protected File parseFile(String string) {
-		return string != null ? new File(string) : (File) defaultValue;
+		// The default can be the name of the file, like the home folder
+		return (File) toFile(string != null ? string : defaultValue);
 	}
 	/**
 	 * @param string the string to parse
@@ -331,7 +368,7 @@ public enum Setting {
 		if (str == null) {
 			return null;
 		}
-		String[] split = str.trim().split("\\s*[,;.]\\s*");
+		var split = str.trim().split("\\s*[,;.]\\s*");
 		if (split.length >= 3) {
 			int r = Integer.parseInt(split[0].trim()) & 0xff;
 			int g = Integer.parseInt(split[1].trim()) & 0xff;
@@ -345,7 +382,7 @@ public enum Setting {
 		if (Utility.isEmpty(value)) {
 			return new ArrayList<>((List<String>)defaultValue);
 		} else {
-			List<String> list = new ArrayList<>();
+			var list = new ArrayList<String>();
 			Collections.addAll(list, value.replaceAll("[\\r\\n]+$", "").split(STRING_LIST_SPLIT_EXPR));
 			return list;
 		}
@@ -360,7 +397,7 @@ public enum Setting {
 					float size = Optional.ofNullable(FONT_SIZE.getInteger()).orElse(12);
 					return Font.createFont(Font.TRUETYPE_FONT, input).deriveFont(size);
 				} catch (FontFormatException | IOException e) {
-					System.err.println("Failed to load font '" + string + "'\n" + e.getMessage());
+					System.err.println("Failed to load font '" + string + "'\n" + e.getMessage()); // NOSONAR settings are read before the console exists
 				}
 			} else {
 				throw new IllegalArgumentException(id + " is missing attributes. ");
@@ -373,7 +410,7 @@ public enum Setting {
 			load(getConfigFile());
 		} catch (Exception ignored) {
 			resetAll();
-			System.err.println("Failed to load DroiD64 settings. Using default settings.");
+			System.err.println("Failed to load DroiD64 settings. Using default settings."); // NOSONAR settings are read before the console exists
 		}
 	}
 	private static File getConfigFile() {
@@ -397,7 +434,7 @@ public enum Setting {
 	}
 
 	public static void load(InputStreamReader input) throws IOException {
-		final Map<String,String> props = loadSettings(input);
+		final var props = loadSettings(input);
 		getParameters(s -> true).sorted((a, b) -> {
 			if (a.type == ParameterType.FONT) {
 				return b.type == ParameterType.FONT ? 0 : 1;
@@ -405,7 +442,7 @@ public enum Setting {
 			return b.type == ParameterType.FONT ? -1 : a.id.compareTo(b.id);
 		}).forEach(s -> {
 			if (props.containsKey(s.id)) {
-				s.parse(props.get(s.id));
+				parseOrReset(s, props.get(s.id));
 			} else if (s.type == ParameterType.INDEXED_STRING) {
 				final var map = new HashMap<Integer, String>();
 				props.keySet().stream().map(a -> a).filter(a -> a.matches("^" + s.id + "\\.\\d+$"))
@@ -419,6 +456,20 @@ public enum Setting {
 		});
 	}
 
+	/**
+	 * Parse the value of a setting from the settings file. A value which can't be parsed, like a color with a letter,
+	 * gives the setting its default value, and the other settings are still read.
+	 */
+	private static void parseOrReset(Setting setting, String value) {
+		try {
+			setting.parse(value);
+		} catch (RuntimeException e) {
+			setting.reset();
+			System.err.println("Setting " + setting.id + " has a value which can't be read: '" + value + "'. Using the default."); // NOSONAR settings are read before the console exists
+		}
+	}
+
+	/** The lines like name=value. When a name is on more than one line, the last line is used. */
 	protected static Map<String, String> loadSettings(InputStreamReader input) throws IOException {
 		try (var reader = new BufferedReader(input)) {
 			return reader.lines()
@@ -426,7 +477,8 @@ public enum Setting {
 				.filter(s -> !s.startsWith("#") && s.contains("="))
 				.collect(Collectors.toMap(
 						s -> s.substring(0, s.indexOf('=')).trim(),
-						s -> s.substring(s.indexOf('=') + 1).trim()));
+						s -> s.substring(s.indexOf('=') + 1).trim(),
+						(first, last) -> last));
 		}
 	}
 
@@ -479,7 +531,7 @@ public enum Setting {
 	}
 
 	public static String toString(Font font) {
-		return font != null && !font.equals(getCommodoreFont()) ? font.getName() + DELIM + font.getStyle() + DELIM + font.getSize() : "";
+		return font != null && !(font.equals(getCommodoreFont())||font.equals(getAdfFont())) ? font.getName() + DELIM + font.getStyle() + DELIM + font.getSize() : "";
 	}
 
 	public static List<ExternalProgram> getExternalPrograms() {
@@ -529,6 +581,15 @@ public enum Setting {
 		}
 	}
 
+	/**
+	 * The default font of Amiga listings. No Amiga font is bundled, as none with a fitting license was found,
+	 * so a Topaz font is chosen in the settings.
+	 */
+	static Font getAdfFont() {
+		int size = Optional.ofNullable(FONT_SIZE.getInteger()).orElse(12);
+		return new Font(Font.MONOSPACED, Font.PLAIN, size);
+	}
+	
 	public static Map<DiskImageType,List<String>> getFileExtensionMap() {
 		var map = new EnumMap<DiskImageType,List<String>>(DiskImageType.class);
 		map.put(DiskImageType.D64, Utility.joinLists(FILE_EXT_D64.getList(), FILE_EXT_D64_GZ.getList()));
@@ -541,6 +602,10 @@ public enum Setting {
 		map.put(DiskImageType.D90_9060, Utility.joinLists(FILE_EXT_D90.getList(), FILE_EXT_D90_GZ.getList()));
 		map.put(DiskImageType.D90_9090, Utility.joinLists(FILE_EXT_D90.getList(), FILE_EXT_D90_GZ.getList()));
 		map.put(DiskImageType.LNX, Utility.joinLists(FILE_EXT_LNX.getList(), FILE_EXT_LNX_GZ.getList()));
+		map.put(DiskImageType.ADF, Utility.joinLists(FILE_EXT_ADF.getList(), FILE_EXT_ADF_GZ.getList()));
+		map.put(DiskImageType.FAT12_720K, Utility.joinLists(FILE_EXT_FAT12.getList(), FILE_EXT_FAT12_GZ.getList()));
+		map.put(DiskImageType.FAT12_1440K, Utility.joinLists(FILE_EXT_FAT12.getList(), FILE_EXT_FAT12_GZ.getList()));
+		map.put(DiskImageType.RDSK, Utility.joinLists(FILE_EXT_RDSK.getList(), FILE_EXT_RDSK_GZ.getList()));
 		map.put(DiskImageType.T64, Utility.joinLists(FILE_EXT_T64.getList(), FILE_EXT_T64_GZ.getList()));
 		return map;
 	}
@@ -549,12 +614,53 @@ public enum Setting {
 		if (file.isDirectory()) {
 			return DiskImageType.UNDEFINED;
 		}
-		final String name = file.getName().toLowerCase();
-		return Setting.getFileExtensionMap().entrySet().stream()
+		var fileName = file.getName();
+		if (!file.isFile()) {
+			return getType(fileName, UNKNOWN_SIZE);
+		}
+		// A compressed file has its uncompressed size at its end, like a .img.gz of a whole Linux system
+		boolean gzip = fileName.toLowerCase().endsWith(".gz");
+		return getType(fileName, gzip ? droid64.d64.Utility.getGZippedSize(file) : file.length());
+	}
+
+	/** The size of a file which isn't known, like one in an archive which doesn't have it */
+	public static final long UNKNOWN_SIZE = -1;
+
+	/**
+	 * @param fileName the name of a file
+	 * @param size its size, or {@link #UNKNOWN_SIZE}. The size of a compressed file is not that of the image in it.
+	 * @return the type of disk image which the file is, by its extension, or UNDEFINED when it is none
+	 */
+	public static DiskImageType getDiskImageType(String fileName, long size) {
+		return getType(fileName, fileName.toLowerCase().endsWith(".gz") ? UNKNOWN_SIZE : size);
+	}
+
+	/**
+	 * @param uncompressedSize the size of the image, or {@link #UNKNOWN_SIZE}
+	 * @return the type of disk image which the file is, by its extension, and for MS-DOS floppies by their size
+	 */
+	private static DiskImageType getType(String fileName, long uncompressedSize) {
+		final String name = fileName.toLowerCase();
+		var type = Setting.getFileExtensionMap().entrySet().stream()
 				.filter(entry -> entry.getValue().stream().anyMatch(ext -> name.endsWith(ext.toLowerCase())))
 				.findFirst()
 				.map(Entry::getKey)
 				.orElse(DiskImageType.UNDEFINED);
+		if (!type.isFat()) {
+			return type;
+		} else if (uncompressedSize == droid64.d64.FAT12.SIZE_1440K) {
+			return DiskImageType.FAT12_1440K;
+		}
+		return uncompressedSize == UNKNOWN_SIZE || uncompressedSize == droid64.d64.FAT12.SIZE_720K ? DiskImageType.FAT12_720K : DiskImageType.UNDEFINED;
+	}
+
+	/**
+	 * @param name the name of a file
+	 * @param size its size, or {@link #UNKNOWN_SIZE}
+	 * @return true when it is a disk image, by its extension and size
+	 */
+	public static boolean isImageFileName(String name, long size) {
+		return !DiskImageType.UNDEFINED.equals(getDiskImageType(name, size));
 	}
 
 	public static boolean isImageFileName(File file) {
@@ -573,7 +679,7 @@ public enum Setting {
 		if (name == null || name.isEmpty() || imageType == null) {
 			return name;
 		}
-		List<String> extensions = getFileExtensionList(imageType, compressed);
+		var extensions = getFileExtensionList(imageType, compressed);
 		if (extensions.isEmpty()) {
 			return name;
 		}
@@ -586,34 +692,52 @@ public enum Setting {
 	}
 
 	private static List<String> getFileExtensionList(DiskImageType imgType, boolean compressed) {
+		var settings = getFileExtensionSettings(imgType);
+		if (settings.length == 0) {
+			return new ArrayList<>();
+		}
+		return (compressed ? settings[1] : settings[0]).getList();
+	}
+
+	/**
+	 * @return the settings with the file name extensions of the image type, plain and compressed, or none
+	 */
+	private static Setting[] getFileExtensionSettings(DiskImageType imgType) {
 		switch (imgType) {
 		case D64:
 		case D64_CPM_C64:
 		case D64_CPM_C128:
-			return compressed ? FILE_EXT_D64_GZ.getList() : FILE_EXT_D64.getList();
+			return new Setting[] { FILE_EXT_D64, FILE_EXT_D64_GZ };
 		case D67:
-			return compressed ? FILE_EXT_D67_GZ.getList() : FILE_EXT_D67.getList();
+			return new Setting[] { FILE_EXT_D67, FILE_EXT_D67_GZ };
 		case D71:
 		case D71_CPM:
-			return compressed ? FILE_EXT_D71_GZ.getList() : FILE_EXT_D71.getList();
+			return new Setting[] { FILE_EXT_D71, FILE_EXT_D71_GZ };
 		case D80:
-			return compressed ? FILE_EXT_D80_GZ.getList() : FILE_EXT_D80.getList();
+			return new Setting[] { FILE_EXT_D80, FILE_EXT_D80_GZ };
 		case D81:
 		case D81_CPM:
-			return compressed ? FILE_EXT_D81_GZ.getList() : FILE_EXT_D81.getList();
+			return new Setting[] { FILE_EXT_D81, FILE_EXT_D81_GZ };
 		case D82:
-			return compressed ? FILE_EXT_D82_GZ.getList() : FILE_EXT_D82.getList();
+			return new Setting[] { FILE_EXT_D82, FILE_EXT_D82_GZ };
 		case D88:
-			return compressed ? FILE_EXT_D88_GZ.getList() : FILE_EXT_D88.getList();
+			return new Setting[] { FILE_EXT_D88, FILE_EXT_D88_GZ };
 		case D90_9060:
 		case D90_9090:
-			return compressed ? FILE_EXT_D90_GZ.getList() : FILE_EXT_D90.getList();
+			return new Setting[] { FILE_EXT_D90, FILE_EXT_D90_GZ };
 		case T64:
-			return compressed ? FILE_EXT_T64_GZ.getList() : FILE_EXT_T64.getList();
+			return new Setting[] { FILE_EXT_T64, FILE_EXT_T64_GZ };
 		case LNX:
-			return compressed ? FILE_EXT_LNX_GZ.getList() : FILE_EXT_LNX.getList();
+			return new Setting[] { FILE_EXT_LNX, FILE_EXT_LNX_GZ };
+		case ADF:
+			return new Setting[] { FILE_EXT_ADF, FILE_EXT_ADF_GZ };
+		case RDSK:
+			return new Setting[] { FILE_EXT_RDSK, FILE_EXT_RDSK_GZ };
+		case FAT12_720K:
+		case FAT12_1440K:
+			return new Setting[] { FILE_EXT_FAT12, FILE_EXT_FAT12_GZ };
 		default:
-			return new ArrayList<>();
+			return new Setting[0];
 		}
 	}
 }

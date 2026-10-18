@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>DroiD64</title>
+	<meta name="description" content="The DroiD64 file manager for Commodore disk images, running in the browser.">
+	<style>
+		html, body {
+			margin: 0;
+			height: 100%;
+			background: #40318d;
+			color: #b3a8ff;
+			font-family: ui-monospace, "DejaVu Sans Mono", monospace;
+		}
+		body {
+			display: flex;
+			flex-direction: column;
+		}
+		#display {
+			flex: 1;
+			min-height: 0;
+		}
+		footer {
+			display: flex;
+			/* One line, so messages don't change the space DroiD64 has */
+			flex-wrap: nowrap;
+			white-space: nowrap;
+			overflow: hidden;
+			gap: 4px 16px;
+			align-items: center;
+			padding: 4px 12px;
+			font-size: 12px;
+		}
+		button {
+			font: inherit;
+			color: #40318d;
+			background: #b3a8ff;
+			border: 0;
+			padding: 3px 10px;
+			cursor: pointer;
+		}
+		button:hover {
+			background: #ffffff;
+		}
+		button:disabled {
+			opacity: 0.6;
+			cursor: wait;
+		}
+		button:focus-visible {
+			outline: 2px solid #d5df7c;
+			outline-offset: 2px;
+		}
+		a {
+			color: #67b6bd;
+		}
+		#status {
+			color: #d5df7c;
+		}
+		footer span {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		footer span:empty {
+			display: none;
+		}
+		#emulator {
+			position: fixed;
+			inset: 0;
+			z-index: 1000;
+			display: flex;
+			flex-direction: column;
+			background: #000;
+		}
+		#emulator[hidden] {
+			display: none;
+		}
+		#emulator header {
+			display: flex;
+			align-items: center;
+			gap: 16px;
+			padding: 4px 12px;
+			background: #40318d;
+			font-size: 14px;
+		}
+		#emulator-title {
+			flex: 1;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		#emulator iframe {
+			flex: 1;
+			width: 100%;
+			border: 0;
+		}
+	</style>
+	<!-- The Java runtime, loaded from the CheerpJ servers as the community license requires -->
+	<script src="https://cjrtnc.leaningtech.com/4.3/loader.js"></script>
+</head>
+<body>
+<div id="display"></div>
+<div id="emulator" role="dialog" aria-labelledby="emulator-title" hidden>
+	<header>
+		<span id="emulator-title"></span>
+		<button id="emulator-close" type="button">Close</button>
+	</header>
+</div>
+<footer>
+	<button id="upload" type="button" disabled>Upload images</button>
+	<input id="files" type="file" multiple hidden>
+	<span id="status" aria-live="polite"></span>
+	<span>Uploads go to <code>/files</code>, which the browser keeps. Save to <code>/files/downloads</code> to download.</span>
+	<span><a href="../">Web services</a> · Powered by <a href="https://cheerpj.com/">CheerpJ</a> and
+	<a href="https://emulatorjs.org/">EmulatorJS</a></span>
+</footer>
+<script>
+	(function () {
+		'use strict';
+		// /app/ is the root of this web server
+		var classPath = ["droid64.jar", "junrar.jar", "jlha.jar", "slf4j-api.jar"].map(function (jar) {
+			return "/app" + location.pathname.replace(/[^/]*$/, "") + "lib/" + jar;
+		}).join(":");
+		var upload = document.getElementById("upload");
+		var input = document.getElementById("files");
+		var status = document.getElementById("status");
+		var support = null;
+
+		// Put each file where Java can read it, and let DroiD64 copy it to /files and show it
+		async function uploadFiles(files) {
+			upload.disabled = true;
+			status.textContent = "Uploading...";
+			try {
+				if (!support) {
+					var lib = await cheerpjRunLibrary(classPath);
+					support = await lib.droid64.gui.BrowserSupport;
+				}
+				var count = 0;
+				for (var i = 0; i < files.length; i++) {
+					// /str has no folders
+					var path = "/str/" + files[i].name;
+					cheerpOSAddStringFile(path, new Uint8Array(await files[i].arrayBuffer()));
+					if (await support.importUpload(files[i].name)) {
+						count++;
+					}
+					cheerpOSRemoveStringFile(path);
+				}
+				status.textContent = count + " of " + files.length + " file" + (files.length === 1 ? "" : "s") + " uploaded to /files.";
+			} catch (e) {
+				status.textContent = "Upload failed: " + e;
+			} finally {
+				upload.disabled = false;
+				input.value = "";
+			}
+		}
+
+		var emulator = document.getElementById("emulator");
+		var emulatorTitle = document.getElementById("emulator-title");
+		var emulatorFrame = null;
+
+		// DroiD64 asks for the emulator by starting the command droid64-emulator with the system and the file.
+		// The file is in CheerpJ's file system, so it is read here and handed to the emulator page.
+		async function startEmulator(system, path) {
+			var name = path.substring(path.lastIndexOf("/") + 1);
+			var bytes = new Uint8Array(await (await cjFileBlob(path)).arrayBuffer());
+			closeEmulator();
+			emulatorTitle.textContent = system.toUpperCase() + ": " + name;
+			emulatorFrame = document.createElement("iframe");
+			emulatorFrame.title = "Emulator";
+			emulatorFrame.allow = "autoplay; fullscreen; gamepad";
+			emulatorFrame.src = "emulator.html";
+			emulatorFrame.addEventListener("load", function () {
+				try {
+					emulatorFrame.contentWindow.startEmulator(bytes, name, system);
+					emulatorFrame.focus();
+				} catch (e) {
+					closeEmulator();
+					status.textContent = "Failed to start the emulator: " + e.message;
+				}
+			});
+			emulator.appendChild(emulatorFrame);
+			emulator.hidden = false;
+		}
+
+		function closeEmulator() {
+			if (emulatorFrame) {
+				// Free the emulator's WebGL context, then removing the frame stops the emulator
+				try {
+					emulatorFrame.contentWindow.stopEmulator();
+				} catch (e) {
+					// The frame may not have loaded
+				}
+				emulatorFrame.remove();
+				emulatorFrame = null;
+			}
+			emulator.hidden = true;
+		}
+
+		// Copy text to the computer's clipboard. The clipboard API needs a secure page (https or localhost),
+		// so the older copy command is the fallback.
+		async function copyToClipboard(path) {
+			var text = await (await cjFileBlob(path)).text();
+			try {
+				await navigator.clipboard.writeText(text);
+			} catch (e) {
+				var area = document.createElement("textarea");
+				area.value = text;
+				area.style.position = "fixed";
+				area.style.opacity = "0";
+				document.body.appendChild(area);
+				area.select();
+				var copied = document.execCommand("copy");
+				area.remove();
+				if (!copied) {
+					throw e;
+				}
+			}
+			var lines = text.split("\n").filter(function (line) { return line !== ""; }).length;
+			status.textContent = "Copied " + lines + " line" + (lines === 1 ? "" : "s") + " to the clipboard.";
+		}
+
+		function onExec(command, args) {
+			var name = command.replace(/.*\//, "");
+			if (name === "droid64-clipboard" && args.length > 0) {
+				copyToClipboard(args[args.length - 1]).catch(function (e) {
+					status.textContent = "Failed to copy to the clipboard: " + e;
+				});
+				return;
+			}
+			if (name !== "droid64-emulator" || args.length < 2) {
+				return;
+			}
+			// The arguments may start with the command itself
+			var path = args[args.length - 1];
+			var system = args[args.length - 2];
+			startEmulator(system, path).catch(function (e) {
+				status.textContent = "Failed to start the emulator: " + e;
+			});
+		}
+
+		document.getElementById("emulator-close").addEventListener("click", closeEmulator);
+
+		upload.addEventListener("click", function () {
+			input.click();
+		});
+		input.addEventListener("change", function () {
+			if (input.files.length > 0) {
+				uploadFiles(input.files);
+			}
+		});
+
+		(async function () {
+			await cheerpjInit({
+				version: 11,
+				// Settings and images are kept in /files, which the browser stores between visits.
+				// droid64.browser opens the window maximized, and shows uploaded files.
+				javaProperties: ["user.home=/files", "droid64.browser=true"],
+				// External programs can't be started, but VICE is run by the emulator in the page
+				execCallback: onExec
+			});
+			cheerpjCreateDisplay(-1, -1, document.getElementById("display"));
+			upload.disabled = false;
+			await cheerpjRunMain("droid64.DroiD64", classPath);
+		})();
+	}());
+</script>
+</body>
+</html>

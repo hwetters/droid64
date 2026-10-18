@@ -4,23 +4,307 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>droid64</groupId>
 	<artifactId>droid64</artifactId>
-	<version>0.95-SNAPSHOT</version>
+	<version>0.98-SNAPSHOT</version>
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<maven.compiler.source>11</maven.compiler.source>
-		<maven.compiler.target>11</maven.compiler.target>
+		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+		<maven.resources.encoding>UTF-8</maven.resources.encoding>
+		<maven.compiler.release>11</maven.compiler.release>
 		<maven.build.timestamp.format>yyyy-MM-dd HH:mm:ss Z</maven.build.timestamp.format>
 		<sonar.language>java</sonar.language>
+		<argLine></argLine>
 		<droid64.java.version>1.11</droid64.java.version>
 		<droid64.java.release>11</droid64.java.release>
 		<droid64.url>http://droid64.sourceforge.net/</droid64.url>
+		<droid64.uiscale>1.0</droid64.uiscale>
+		<!-- The largest Java heap of DroiD64 when it is run with the run-droid64 profile, like -Ddroid64.heap=4g -->
+		<droid64.heap>1g</droid64.heap>
 		<buildNumber>${maven.build.timestamp}</buildNumber>
+		<mockito.version>5.25.0</mockito.version>
+		<flexmark.version>0.64.8</flexmark.version>
+		<openhtmltopdf.version>1.2.4</openhtmltopdf.version>
+		<jasperreports-fonts.version>7.1.1</jasperreports-fonts.version>
+		<!-- Passed on to the build of droid64-web by the dist profile: -DskipTests skips its tests too -->
+		<skipTests>false</skipTests>
 	</properties>
 
-    <!-- Check plugins:      mvn versions:display-plugin-updates           -->
-    <!-- Check dependencies: mvn versions:display-dependency-updates       -->
-    <!-- Build:              mvn clean package assembly:single sonar:sonar -->
+	<dependencies>
+		<!-- https://mvnrepository.com/artifact/mysql/mysql-connector-java -->
+		<dependency>
+			<groupId>com.mysql</groupId>
+			<artifactId>mysql-connector-j</artifactId>
+			<version>26.10.0</version>
+			<scope>runtime</scope>
+			<exclusions>
+				<!-- Only for the X Protocol (mysqlx://). JDBC doesn't use it. -->
+				<exclusion>
+					<groupId>com.google.protobuf</groupId>
+					<artifactId>protobuf-java</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/org.postgresql/postgresql -->
+		<dependency>
+			<groupId>org.postgresql</groupId>
+			<artifactId>postgresql</artifactId>
+			<version>42.7.15</version>
+			<scope>runtime</scope>
+			<exclusions>
+				<!-- Annotations for static checks when building the driver. Not needed to run it. -->
+				<exclusion>
+					<groupId>org.checkerframework</groupId>
+					<artifactId>checker-qual</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/com.h2database/h2 -->
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<version>2.5.252</version>
+			<scope>runtime</scope>
+		</dependency>
+		<!-- https://firebirdsql.org/en/jdbc-driver/ -->
+		<dependency>
+			<groupId>org.firebirdsql.jdbc</groupId>
+			<artifactId>jaybird</artifactId>
+			<version>6.0.7</version>
+			<scope>provided</scope>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/com.github.junrar/junrar -->
+		<dependency>
+			<groupId>com.github.junrar</groupId>
+			<artifactId>junrar</artifactId>
+			<version>8.1.2</version>
+			<scope>compile</scope>
+		</dependency>
+		<!-- Source: https://mvnrepository.com/artifact/jp.gr.java_conf.dangan/jlha -->
+		<dependency>
+			<groupId>jp.gr.dangan</groupId>
+			<artifactId>jlha</artifactId>
+			<version>0.06-5</version>
+			<scope>compile</scope>
+		</dependency>
+		<!-- FTP client, for browsing FTP servers in the file panels -->
+		<dependency>
+			<groupId>commons-net</groupId>
+			<artifactId>commons-net</artifactId>
+			<version>3.13.0</version>
+		</dependency>
+		<!-- slf4j-api -->
+		<dependency>
+			<groupId>org.slf4j</groupId>
+			<artifactId>slf4j-api</artifactId>
+			<version>2.0.20</version>
+			<scope>runtime</scope>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/org.apache.logging.log4j/log4j-slf4j2-impl -->
+		<dependency>
+			<groupId>org.apache.logging.log4j</groupId>
+			<artifactId>log4j-slf4j2-impl</artifactId>
+			<version>2.26.1</version>
+		<scope>runtime</scope>
+		</dependency>
+		<!-- Only for making the HTML and PDF documents of the markdown files, see src/build/DocGenerator.java -->
+		<dependency>
+			<groupId>com.vladsch.flexmark</groupId>
+			<artifactId>flexmark</artifactId>
+			<version>${flexmark.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.vladsch.flexmark</groupId>
+			<artifactId>flexmark-ext-tables</artifactId>
+			<version>${flexmark.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.vladsch.flexmark</groupId>
+			<artifactId>flexmark-ext-definition</artifactId>
+			<version>${flexmark.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.github.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>${openhtmltopdf.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<!-- The DejaVu fonts embedded in the PDF documents -->
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-fonts</artifactId>
+			<version>${jasperreports-fonts.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<!-- jUnit -->
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.13.2</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- An FTP server with an in-memory file system, for testing the FTP browsing -->
+		<dependency>
+			<groupId>org.mockftpserver</groupId>
+			<artifactId>MockFtpServer</artifactId>
+			<version>3.2.0</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/org.mockito/mockito-core -->
+		<dependency>
+			<groupId>org.mockito</groupId>
+			<artifactId>mockito-core</artifactId>
+			<version>${mockito.version}</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<!-- Check plugins:      mvn versions:display-plugin-updates           -->
+	<!-- Check dependencies: mvn versions:display-dependency-updates       -->
+	<!-- Build:              mvn clean package assembly:single sonar:sonar -->
+	<!-- With the web services (droid64.war in web/ of the zip and tar.gz): mvn clean install -P dist -->
+
+	<profiles>
+		<profile>
+			<id>run-droid64</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>exec</id>
+								<configuration>
+									<executable>java</executable>
+									<arguments>
+										<argument>-Xmx${droid64.heap}</argument>
+										<argument>-Dsun.java2d.uiScale=${droid64.uiscale}</argument>
+										<argument>-classpath</argument>
+										<classpath/>
+										<argument>droid64.DroiD64</argument>
+									</arguments>
+								</configuration>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<phase>package</phase>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+		<profile>
+			<id>prep-web</id>
+			<build>
+				<plugins>
+					<!-- Filter droid64 web -->
+					<plugin>
+						<artifactId>maven-resources-plugin</artifactId>
+						<version>3.4.0</version>
+						<executions>
+							<execution>
+								<id>copy-resource-one</id>
+								<phase>install</phase>
+								<goals>
+									<goal>copy-resources</goal>
+								</goals>
+								<configuration>
+									<encoding>UTF-8</encoding>
+									<outputDirectory>${basedir}/target/web</outputDirectory>
+									<resources>
+										<resource>
+											<directory>web/htdocs</directory>
+											<filtering>false</filtering>
+											<includes>
+												<include>style.css</include>
+												<include>**/*.png</include>
+												<include>**/*.gif</include>
+												<include>**/droiD64_icons.tar.gz</include>
+											</includes>
+											<excludes>
+												<exclude>**/index.html</exclude>
+											</excludes>
+										</resource>
+										<resource>
+											<directory>web/htdocs</directory>
+											<filtering>true</filtering>
+											<includes>
+												<include>**/index.html</include>
+											</includes>
+										</resource>
+									</resources>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+		<!-- The zip and tar.gz with the web services. droid64-web is built after this jar is installed, as it
+		     gets the jar from the local repository, and then the archives are made with its war. -->
+		<profile>
+			<id>dist</id>
+			<build>
+				<plugins>
+					<!-- Before the assembly: in the same phase, plugins run in the order they are declared -->
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>build-web</id>
+								<phase>install</phase>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<configuration>
+									<executable>${maven.home}/bin/mvn</executable>
+									<arguments>
+										<argument>--batch-mode</argument>
+										<argument>--quiet</argument>
+										<argument>--file</argument>
+										<argument>${project.basedir}/droid64-web/pom.xml</argument>
+										<argument>clean</argument>
+										<argument>package</argument>
+										<argument>-DskipTests=${skipTests}</argument>
+									</arguments>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-assembly-plugin</artifactId>
+						<!-- For the execution below, and for assembly:single on the command line, like
+						     mvn clean install assembly:single -P dist, which would else make the archives again
+						     without the war, with the same names -->
+						<configuration>
+							<descriptors combine.self="override">
+								<descriptor>src/main/assembly/dist.xml</descriptor>
+							</descriptors>
+						</configuration>
+						<executions>
+							<execution>
+								<id>dist</id>
+								<phase>install</phase>
+								<goals>
+									<goal>single</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 	<build>
 		<pluginManagement>
@@ -30,7 +314,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
-					<version>3.12.1</version>
+					<version>3.16.0</version>
 					<configuration>
 						<release>${droid64.java.release}</release>
 					</configuration>
@@ -40,7 +324,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-jar-plugin</artifactId>
-					<version>3.3.0</version>
+					<version>3.5.1</version>
 					<configuration>
 						<archive>
 							<manifest>
@@ -62,7 +346,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-source-plugin</artifactId>
-					<version>3.3.0</version>
+					<version>3.4.0</version>
 					<executions>
 						<execution>
 							<id>attach-sources</id>
@@ -78,7 +362,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-javadoc-plugin</artifactId>
-					<version>3.6.3</version>
+					<version>3.12.0</version>
 					<configuration>
 						<source>${droid64.java.release}</source>
 						<detectJavaApiLink>false</detectJavaApiLink>
@@ -97,14 +381,14 @@
 				<plugin>
 					<groupId>org.sonarsource.scanner.maven</groupId>
 					<artifactId>sonar-maven-plugin</artifactId>
-					<version>3.7.0.1746</version>
+					<version>5.9.0.7382</version>
 				</plugin>
 
 				<!-- JaCoCo -->
 				<plugin>
 					<groupId>org.jacoco</groupId>
 					<artifactId>jacoco-maven-plugin</artifactId>
-					<version>0.8.5</version>
+					<version>0.8.16</version>
 					<executions>
 						<execution>
 							<id>default-prepare-agent</id>
@@ -131,26 +415,30 @@
 					</executions>
 				</plugin>
 
-                <!-- assembly -->
+				<!-- assembly -->
 				<plugin>
-				    <groupId>org.apache.maven.plugins</groupId>
-				    <artifactId>maven-assembly-plugin</artifactId>
-				    <configuration>
-				        <descriptors>
-				            <descriptor>src/main/assembly/assembly.xml</descriptor>
-				        </descriptors>
-				    </configuration>
+					 <groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-assembly-plugin</artifactId>
+						<version>3.8.0</version>
+						<configuration>
+							<descriptors>
+								<descriptor>src/main/assembly/assembly.xml</descriptor>
+							</descriptors>
+					</configuration>
 				</plugin>
 
 				<!-- Extra JVM heap size for Sonarqube -->
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
-					<version>3.2.5</version>
+					<version>3.6.1</version>
 					<configuration>
-						<argLine>${argLine} -Xmx4G</argLine>
-						<!--  workaround for openjdk -->
-						<forkCount>0</forkCount>
+						<!-- @{argLine} is the JaCoCo agent, set by its prepare-agent goal. A second argLine element would replace this one. -->
+						<!-- The tests' own home folder, so the settings and bookmarks of the user are not changed -->
+						<systemPropertyVariables>
+							<user.home>${project.build.directory}</user.home>
+						</systemPropertyVariables>
+						<argLine>@{argLine} -Xmx4G -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar -Xshare:off</argLine>
 					</configuration>
 				</plugin>
 
@@ -158,7 +446,7 @@
 				<plugin>
 					<groupId>org.codehaus.mojo</groupId>
 					<artifactId>buildnumber-maven-plugin</artifactId>
-					<version>3.2.0</version>
+					<version>3.4.1</version>
 					<configuration>
 						<revisionOnScmFailure>no.scm.config.in.pom</revisionOnScmFailure>
 					</configuration>
@@ -177,48 +465,77 @@
 					</executions>
 				</plugin>
 
-				<!-- Filter droid64 web -->
+				<!-- resources -->
 				<plugin>
 					<artifactId>maven-resources-plugin</artifactId>
-					<version>3.3.1</version>
-					<executions>
-						<execution>
-							<id>copy-resource-one</id>
-							<phase>install</phase>
-							<goals>
-								<goal>copy-resources</goal>
-							</goals>
-							<configuration>
-								<outputDirectory>${basedir}/target/web</outputDirectory>
-								<resources>
-									<resource>
-										<directory>web/htdocs</directory>
-										<filtering>false</filtering>
-										<includes>
-											<include>style.css</include>
-											<include>**/*.png</include>
-											<include>**/*.gif</include>
-											<include>**/droiD64_icons.tar.gz</include>
-										</includes>
-										<excludes>
-											<exclude>**/index.html</exclude>
-										</excludes>
-									</resource>
-									<resource>
-										<directory>web/htdocs</directory>
-										<filtering>true</filtering>
-										<includes>
-											<include>**/index.html</include>
-										</includes>
-									</resource>
-								</resources>
-							</configuration>
-						</execution>
-					</executions>
+					<version>3.5.0</version>
+					<configuration>
+						<encoding>${project.build.sourceEncoding}</encoding>
+						<propertiesEncoding>${project.build.sourceEncoding}</propertiesEncoding>
+					</configuration>
 				</plugin>
 
 			</plugins>
 		</pluginManagement>
+
+		<plugins>
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+			</plugin>
+			<!-- The HTML pages of the markdown files in the resources, and the PDF manual, see src/build/DocGenerator.java -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>exec-maven-plugin</artifactId>
+				<version>3.8.0</version>
+				<executions>
+					<execution>
+						<!-- Not in Eclipse builds: making the PDF is slow, and Maven builds run it -->
+						<?m2e ignore?>
+						<id>generate-docs</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>exec</goal>
+						</goals>
+						<configuration>
+							<executable>${java.home}/bin/java</executable>
+							<!-- The provided dependencies, flexmark, openhtmltopdf and the fonts -->
+							<classpathScope>compile</classpathScope>
+							<arguments>
+								<argument>-classpath</argument>
+								<classpath/>
+								<argument>${project.basedir}/src/build/DocGenerator.java</argument>
+								<argument>${project.basedir}/src/main/resources/droid64/gui/resources</argument>
+								<argument>${project.build.outputDirectory}/droid64/gui/resources</argument>
+								<argument>${project.build.directory}/docs</argument>
+								<argument>${project.version}</argument>
+								<argument>manual</argument>
+							</arguments>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<version>3.7.0</version>
+				<executions>
+					<execution>
+						<id>enforce-maven</id>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<requireMavenVersion>
+									<version>3.9.0</version>
+								</requireMavenVersion>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
 
 		<resources>
 			<!-- included property filtering -->
@@ -227,7 +544,6 @@
 				<filtering>true</filtering>
 				<includes>
 					<include>**/*.properties</include>
-					<include>**/*.html</include>
 				</includes>
 				<excludes>
 					<exclude>**/*.ttf</exclude>
@@ -243,7 +559,6 @@
 				<filtering>false</filtering>
 				<excludes>
 					<exclude>**/*.properties</exclude>
-					<exclude>**/*.html</exclude>
 				</excludes>
 				<includes>
 					<include>**/*.ttf</include>
@@ -254,67 +569,23 @@
 				</includes>
 			</resource>
 		</resources>
+		<testResources>
+			<!-- The test settings start with the version, like the saved settings they are compared with -->
+			<testResource>
+				<directory>src/test/resources</directory>
+				<filtering>true</filtering>
+				<includes>
+					<include>**/*.config</include>
+				</includes>
+			</testResource>
+			<testResource>
+				<directory>src/test/resources</directory>
+				<filtering>false</filtering>
+				<excludes>
+					<exclude>**/*.config</exclude>
+				</excludes>
+			</testResource>
+		</testResources>
 	</build>
-
-	<dependencies>
-
-		<!-- https://mvnrepository.com/artifact/mysql/mysql-connector-java -->
-		<dependency>
-			<groupId>com.mysql</groupId>
-			<artifactId>mysql-connector-j</artifactId>
-			<version>8.3.0</version>
-			<scope>runtime</scope>
-		</dependency>
-
-		<!-- https://mvnrepository.com/artifact/org.postgresql/postgresql -->
-		<dependency>
-			<groupId>org.postgresql</groupId>
-			<artifactId>postgresql</artifactId>
-			<version>42.7.1</version>
-			<scope>runtime</scope>
-		</dependency>
-
-		<!-- https://mvnrepository.com/artifact/com.h2database/h2 -->
-		<dependency>
-			<groupId>com.h2database</groupId>
-			<artifactId>h2</artifactId>
-			<version>2.2.224</version>
-			<scope>provided</scope>
-		</dependency>
-
-		<!-- https://firebirdsql.org/en/jdbc-driver/ -->
-		<dependency>
-			<groupId>org.firebirdsql.jdbc</groupId>
-			<artifactId>jaybird</artifactId>
-			<version>5.0.3.java11</version>
-			<scope>provided</scope>
-		</dependency>
-
-		<!-- jUnit -->
-		<dependency>
-			<groupId>junit</groupId>
-			<artifactId>junit</artifactId>
-			<version>4.13.2</version>
-			<scope>test</scope>
-		</dependency>
-
-		<!-- https://mvnrepository.com/artifact/org.mockito/mockito-core -->
-		<dependency>
-			<groupId>org.mockito</groupId>
-			<artifactId>mockito-core</artifactId>
-			<version>5.10.0</version>
-			<scope>test</scope>
-		</dependency>
-	</dependencies>
-
-	<reporting>
-		<plugins>
-			<plugin>
-				<groupId>org.codehaus.mojo</groupId>
-				<artifactId>cobertura-maven-plugin</artifactId>
-				<version>2.7</version>
-			</plugin>
-		</plugins>
-	</reporting>
 
 </project>

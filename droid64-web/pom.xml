@@ -1,0 +1,376 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- Web services for droiD64, deployable to Tomcat 10.1+ (jakarta.servlet).
+	     Build:  (cd .. && mvn install -DskipTests) && mvn package
+	     Result: target/droid64.war -->
+
+	<groupId>droid64</groupId>
+	<artifactId>droid64-web</artifactId>
+	<version>0.98-SNAPSHOT</version>
+	<packaging>war</packaging>
+	<name>droiD64 web services</name>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<droid64.java.release>11</droid64.java.release>
+		<tomcat.version>10.1.62</tomcat.version>
+		<maven.build.timestamp.format>yyyyMMddHHmmss</maven.build.timestamp.format>
+		<!-- maven.build.timestamp itself is not filtered into web resources -->
+		<build.time>${maven.build.timestamp}</build.time>
+		<!-- The port of the web services when they are run with the run-web profile, like -Ddroid64.web.port=8081 -->
+		<droid64.web.port>8080</droid64.web.port>
+		<!-- The largest Java heap of Tomcat with the run-web profile, like -Ddroid64.web.heap=4g. The images are handled in
+		     memory, so large Amiga hard disk images need more. -->
+		<droid64.web.heap>2g</droid64.web.heap>
+		<!-- Where the footer of the browser site links to, instead of the web services -->
+		<droid64.github.url>https://github.com/hwetters/droid64</droid64.github.url>
+	</properties>
+
+	<dependencies>
+		<dependency>
+			<groupId>droid64</groupId>
+			<artifactId>droid64</artifactId>
+			<version>${project.version}</version>
+			<exclusions>
+				<!-- Only used by the desktop application's database support -->
+				<exclusion>
+					<groupId>com.mysql</groupId>
+					<artifactId>mysql-connector-j</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.postgresql</groupId>
+					<artifactId>postgresql</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>jakarta.servlet</groupId>
+			<artifactId>jakarta.servlet-api</artifactId>
+			<version>6.0.0</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.13.2</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.tomcat.embed</groupId>
+			<artifactId>tomcat-embed-core</artifactId>
+			<version>${tomcat.version}</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<finalName>droid64</finalName>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.16.0</version>
+				<configuration>
+					<release>${droid64.java.release}</release>
+				</configuration>
+			</plugin>
+			<!-- The DroiD64 GUI in the browser (browser/index.html) runs the jars with CheerpJ -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<version>3.11.0</version>
+				<executions>
+					<execution>
+						<id>browser-jars</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>copy-dependencies</goal>
+						</goals>
+						<configuration>
+							<!-- Only what the GUI needs in a browser: no database drivers or logging implementation -->
+							<includeArtifactIds>droid64,junrar,jlha,slf4j-api</includeArtifactIds>
+							<outputDirectory>${project.build.directory}/browser-deps</outputDirectory>
+							<stripVersion>true</stripVersion>
+						</configuration>
+					</execution>
+					<!-- The user manual and the release notes, which the DroiD64 build makes from manual.md and releasenotes.md -->
+					<execution>
+						<id>docs</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>unpack</goal>
+						</goals>
+						<configuration>
+							<artifactItems>
+								<artifactItem>
+									<groupId>droid64</groupId>
+									<artifactId>droid64</artifactId>
+									<version>${project.version}</version>
+									<includes>droid64/gui/resources/manual.html,droid64/gui/resources/releasenotes.html</includes>
+								</artifactItem>
+							</artifactItems>
+							<outputDirectory>${project.build.directory}/docs</outputDirectory>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<version>3.2.0</version>
+				<executions>
+					<execution>
+						<!-- The version of droiD64 is set in ../pom.xml. A module can only inherit it from a parent,
+						     which a jar project can't be, so this version must be the same. -->
+						<id>check-version</id>
+						<phase>validate</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<xmlproperty file="${project.basedir}/../pom.xml" prefix="root"/>
+								<fail message="The version ${project.version} in droid64-web/pom.xml is not the version ${root.project.version} in pom.xml. Set both with: mvn versions:set -DnewVersion=x.y and (cd droid64-web; mvn versions:set -DnewVersion=x.y)">
+									<condition>
+										<not>
+											<equals arg1="${root.project.version}" arg2="${project.version}"/>
+										</not>
+									</condition>
+								</fail>
+							</target>
+						</configuration>
+					</execution>
+					<execution>
+						<!-- The manual and release notes of the desktop application in the colours of the web services, see css/docs.css -->
+						<id>docs-style</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<!-- Copies, as the unpacked files are not unpacked again by the next build -->
+								<copy todir="${project.build.directory}/docs-web" overwrite="true">
+									<fileset dir="${project.build.directory}/docs/droid64/gui/resources" includes="*.html"/>
+									<filterchain>
+										<replacestring from="&lt;/head&gt;"
+												to="&lt;link rel=&quot;stylesheet&quot; href=&quot;css/docs.css?v=${project.version}-${build.time}&quot; /&gt;${line.separator}&lt;/head&gt;"/>
+									</filterchain>
+								</copy>
+							</target>
+						</configuration>
+					</execution>
+					<execution>
+						<id>browser-lib</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<!-- The manifest of droid64.jar lists the database and logging jars, which the browser would try to load -->
+								<jar destfile="${project.build.directory}/browser-lib/droid64.jar">
+									<zipfileset src="${project.build.directory}/browser-deps/droid64.jar" excludes="META-INF/MANIFEST.MF"/>
+								</jar>
+								<copy todir="${project.build.directory}/browser-lib" overwrite="true">
+									<fileset dir="${project.build.directory}/browser-deps" excludes="droid64.jar"/>
+								</copy>
+							</target>
+						</configuration>
+					</execution>
+					<execution>
+						<!-- DroiD64 in the browser as a static site, for GitHub Pages or any web server with HTTP Range
+						     requests and strong ETags: the content of target/browser-site is the root of the site. The jar
+						     has the version in its name, so browsers load a new one after a release. -->
+						<id>browser-site</id>
+						<phase>package</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<property name="site" value="${project.build.directory}/browser-site"/>
+								<delete dir="${site}"/>
+								<copy todir="${site}">
+									<fileset dir="${project.basedir}/src/main/webapp/browser" includes="index.html,emulator.html"/>
+									<filterchain>
+										<replacestring from="&quot;droid64.jar&quot;" to="&quot;droid64-${project.version}.jar&quot;"/>
+										<replacestring from="&lt;a href=&quot;../&quot;&gt;Web services&lt;/a&gt;"
+												to="&lt;a href=&quot;${droid64.github.url}&quot;&gt;DroiD64 on GitHub&lt;/a&gt;"/>
+									</filterchain>
+								</copy>
+								<copy file="${project.build.directory}/browser-lib/droid64.jar"
+										tofile="${site}/lib/droid64-${project.version}.jar"/>
+								<copy todir="${site}/lib">
+									<fileset dir="${project.build.directory}/browser-lib" excludes="droid64.jar"/>
+								</copy>
+								<!-- GitHub Pages serves the files as they are, without Jekyll -->
+								<touch file="${site}/.nojekyll"/>
+								<fail message="index.html of the browser site still loads droid64.jar or links to the web services: update the browser-site step in pom.xml">
+									<condition>
+										<or>
+											<resourcecontains resource="${site}/index.html" substring="&quot;droid64.jar&quot;"/>
+											<resourcecontains resource="${site}/index.html" substring="href=&quot;../&quot;"/>
+										</or>
+									</condition>
+								</fail>
+							</target>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-war-plugin</artifactId>
+				<version>3.5.1</version>
+				<configuration>
+					<failOnMissingWebXml>false</failOnMissingWebXml>
+					<!-- The pages are copied filtered below -->
+					<warSourceExcludes>index.html,about-browser.html</warSourceExcludes>
+					<webResources>
+						<!-- The start page, with the version and build time in the script and stylesheet URLs, so browsers
+						     load new copies after an update -->
+						<resource>
+							<directory>src/main/webapp</directory>
+							<includes>
+								<include>index.html</include>
+								<include>about-browser.html</include>
+							</includes>
+							<filtering>true</filtering>
+						</resource>
+						<resource>
+							<directory>${project.build.directory}/docs-web</directory>
+						</resource>
+						<!-- The Commodore font of the desktop application, for the start page -->
+						<resource>
+							<directory>${project.build.directory}/browser-lib</directory>
+							<targetPath>browser/lib</targetPath>
+						</resource>
+						<resource>
+							<directory>../src/main/resources/droid64/gui/resources</directory>
+							<includes>
+								<include>droiD64_cbm.ttf</include>
+							</includes>
+							<targetPath>fonts</targetPath>
+						</resource>
+					</webResources>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+
+	<profiles>
+		<!-- Build droid64.war and run it in Tomcat on http://localhost:8080/droid64/ until Ctrl+C:
+		     mvn package -P run-web -DskipTests
+		     Maven installs the droid64 jar of ../pom.xml first, which the web services use, and downloads Tomcat. -->
+		<profile>
+			<id>run-web</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>install-droid64</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<configuration>
+									<executable>${maven.home}/bin/mvn</executable>
+									<arguments>
+										<argument>--batch-mode</argument>
+										<argument>--quiet</argument>
+										<argument>--file</argument>
+										<argument>${project.basedir}/../pom.xml</argument>
+										<argument>install</argument>
+										<argument>-DskipTests</argument>
+									</arguments>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- A root app, so that http://localhost:8080/ goes to the web services instead of a 404 -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-antrun-plugin</artifactId>
+						<version>3.2.0</version>
+						<executions>
+							<execution>
+								<id>root-redirect</id>
+								<phase>prepare-package</phase>
+								<goals>
+									<goal>run</goal>
+								</goals>
+								<configuration>
+									<target>
+										<echo file="${project.build.directory}/cargo-root/index.html"><![CDATA[<!DOCTYPE html>
+<html><head><meta http-equiv="refresh" content="0; url=/droid64/"><title>DroiD64</title></head>
+<body><a href="/droid64/">DroiD64 web services</a></body></html>
+]]></echo>
+									</target>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.codehaus.cargo</groupId>
+						<artifactId>cargo-maven3-plugin</artifactId>
+						<version>1.10.30</version>
+						<executions>
+							<execution>
+								<id>run-web</id>
+								<phase>package</phase>
+								<goals>
+									<goal>run</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<container>
+								<containerId>tomcat10x</containerId>
+								<!-- Tomcat from Maven Central, the version of the tests -->
+								<artifactInstaller>
+									<groupId>org.apache.tomcat</groupId>
+									<artifactId>tomcat</artifactId>
+									<version>${tomcat.version}</version>
+									<type>zip</type>
+								</artifactInstaller>
+							</container>
+							<configuration>
+								<type>standalone</type>
+								<home>${project.build.directory}/cargo/tomcat</home>
+								<properties>
+									<cargo.servlet.port>${droid64.web.port}</cargo.servlet.port>
+									<cargo.jvmargs>-Xmx${droid64.web.heap}</cargo.jvmargs>
+								</properties>
+							</configuration>
+							<deployables>
+								<deployable>
+									<groupId>${project.groupId}</groupId>
+									<artifactId>${project.artifactId}</artifactId>
+									<type>war</type>
+									<properties>
+										<context>/droid64</context>
+									</properties>
+								</deployable>
+								<deployable>
+									<location>${project.build.directory}/cargo-root</location>
+									<type>war</type>
+									<properties>
+										<context>/</context>
+									</properties>
+								</deployable>
+							</deployables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+</project>

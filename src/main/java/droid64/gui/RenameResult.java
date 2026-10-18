@@ -1,7 +1,10 @@
 package droid64.gui;
 
+import java.util.List;
+
 import droid64.d64.DiskImageType;
 import droid64.d64.FileType;
+import droid64.d64.HardDiskPartition;
 import droid64.d64.Utility;
 
 public class RenameResult {
@@ -47,6 +50,12 @@ public class RenameResult {
 		return diskID;
 	}
 
+	private List<HardDiskPartition> partitions;
+	/** The protection bits of an Amiga file or directory, or null for other files */
+	private Integer protection;
+	/** The comment of an Amiga file or directory, or null for other files */
+	private String comment;
+
 	public void setDiskID(String diskID) {
 		this.diskID = diskID;
 	}
@@ -69,6 +78,33 @@ public class RenameResult {
 
 	public void setCpmDisk(boolean cpmDisk) {
 		this.cpmDisk = cpmDisk;
+	}
+
+	/** @return the protection bits of an Amiga file or directory, see AdfFile, or null for other files */
+	public Integer getProtection() {
+		return protection;
+	}
+
+	public void setProtection(Integer protection) {
+		this.protection = protection;
+	}
+
+	/** @return the comment of an Amiga file or directory, or null for other files */
+	public String getComment() {
+		return comment;
+	}
+
+	public void setComment(String comment) {
+		this.comment = comment;
+	}
+
+	/** @return the partitions of a new hard disk, or null for other images */
+	public List<HardDiskPartition> getPartitions() {
+		return partitions;
+	}
+
+	public void setPartitions(List<HardDiskPartition> partitions) {
+		this.partitions = partitions;
 	}
 
 	public int getPartitionSectorCount() {

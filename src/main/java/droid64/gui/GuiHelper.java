@@ -21,13 +21,17 @@ import java.util.ServiceLoader;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JFormattedTextField;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPasswordField;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -43,6 +47,7 @@ import droid64.d64.Utility;
 
 public class GuiHelper {
 
+	/** Hidden constructor */
 	private GuiHelper() {
 		super();
 	}
@@ -87,7 +92,7 @@ public class GuiHelper {
 	 * @param parent Parent JComponent to which to add a component
 	 * @param component the new component to add
 	 */
-	public static void addToGridBag(int x, int y, double weightx, double weighty, int wdt, GridBagConstraints gbc, JComponent parent, JComponent component) {
+	public static void addToGridBag(int x, int y, double weightx, double weighty, int wdt, GridBagConstraints gbc, JComponent parent, JComponent component) { // NOSONAR the cell of a GridBagLayout, used by many panels
 		gbc.weightx = weightx;
 		gbc.weighty = weighty;
 		gbc.gridx = x;
@@ -208,6 +213,9 @@ public class GuiHelper {
 		JOptionPane.showMessageDialog(parent, String.format(message, args), title, JOptionPane.INFORMATION_MESSAGE);
 	}
 
+	public static void showException(Component parent, Throwable throwable, String message, Object...args) {
+		showException(parent, "Error", throwable, message, args);
+	}
 	public static void showException(Component parent, String title, Throwable throwable, String message, Object...args) {
 		var messageText = new JTextArea(String.format(message, args));
 		messageText.setEditable(false);
@@ -305,6 +313,45 @@ public class GuiHelper {
 		return (String) JOptionPane.showInputDialog(parentComponent, message, title, JOptionPane.QUESTION_MESSAGE, null, null, initialValue);
 	}
 
+	/**
+	 * Ask for a password, without showing it.
+	 * @param parentComponent parent component
+	 * @param title the title
+	 * @param message the message
+	 * @return the password, or null when the dialog was cancelled or closed
+	 */
+	public static String getPasswordDialog(Component parentComponent, String title, String message) {
+		var pass = new JPasswordField(32);
+		var okButton = new JButton("OK");
+		var cancelButton = new JButton("Cancel");
+		var panel = new JPanel();
+		panel.add(new JLabel(message));
+		panel.add(pass);
+		panel.add(okButton);
+		panel.add(cancelButton);
+
+		var dialog = new JDialog(SwingUtilities.getWindowAncestor(parentComponent), title, Dialog.ModalityType.APPLICATION_MODAL);
+		dialog.getContentPane().add(panel);
+		dialog.pack();
+		dialog.setLocationRelativeTo(parentComponent);
+
+		// Only OK and Enter give the password. Cancel and closing the dialog give null.
+		var confirmed = new boolean[1];
+		okButton.addActionListener(e -> {
+			confirmed[0] = true;
+			dialog.dispose();
+		});
+		pass.addActionListener(e -> {
+			confirmed[0] = true;
+			dialog.dispose();
+		});
+		cancelButton.addActionListener(e -> dialog.dispose());
+
+		dialog.setVisible(true);
+
+		return confirmed[0] ? String.valueOf(pass.getPassword()) : null;
+	}
+	
 	/**
 	 * Set selected item on combobox
 	 * @param <T> the combobox type

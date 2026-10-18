@@ -54,6 +54,11 @@ public class FontChooser extends JPanel {
 	private final Frame owner;
 	private final String title;
 
+	/**
+	 * Constructor
+	 * @param owner
+	 * @param title
+	 */
 	public FontChooser(final Frame owner, final String title) {
 		this.owner = owner;
 		this.title = title;
@@ -89,6 +94,11 @@ public class FontChooser extends JPanel {
 		addHierarchyListener(e -> GuiHelper.hierarchyListenerResizer(SwingUtilities.getWindowAncestor(this)));
 	}
 
+	/**
+	 * Show font selector
+	 * @param currentFont
+	 * @return selected font or null if no font was selected
+	 */
 	public Font show(Font currentFont) {
 		boldBox.setSelected(currentFont != null && (currentFont.getStyle() & Font.BOLD) != 0);
 		italicBox.setSelected(currentFont != null && (currentFont.getStyle() & Font.ITALIC) != 0);

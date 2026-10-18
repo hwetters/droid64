@@ -56,4 +56,13 @@ public interface DiskDao {
 	 * @throws DatabaseException when error
 	 */
 	public Disk getDiskByFileName(String fileName) throws DatabaseException;
+
+	/**
+	 * Update the names of files which were stored by versions before 0.98, which showed the left arrow ($5F) as
+	 * \u00a4 and pi ($FF) as \u00bf, to the names they have now. Only names which the old way gives from their
+	 * PETSCII bytes are changed, so names of CP/M, Amiga and tape files are left as they are.
+	 * @return the number of names which were changed
+	 * @throws DatabaseException when error
+	 */
+	public int updateOldFileNames() throws DatabaseException;
 }

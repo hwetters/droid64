@@ -46,7 +46,7 @@ public class ParameterTest {
 	@Test
 	public void testSettersPass() {
 
-		OldParameter p = new OldParameter("test", ParameterType.BOOLEAN, true);
+		var p = new OldParameter("test", ParameterType.BOOLEAN, true);
 		Assert.assertTrue(p.getBooleanValue());
 		p.setBooleanValue(false);
 		Assert.assertFalse(p.getBooleanValue());
@@ -110,19 +110,22 @@ public class ParameterTest {
 		Assert.assertEquals("StringList", new OldParameter("test", ParameterType.STRING_LIST, Arrays.asList(new String[] {"a", "b", "c"})), parseValue(ParameterType.STRING_LIST, "a;b;c\n"));
 	}
 
-	@SuppressWarnings("unlikely-arg-type")
 	@Test
 	public void testEquals() {
-		Assert.assertFalse(new OldParameter("Null", ParameterType.BOOLEAN, null).equals(null));
-		Assert.assertFalse(new OldParameter("Different class", ParameterType.BOOLEAN, null).equals(Integer.valueOf(1)));
-		Assert.assertTrue(new OldParameter("Null value", ParameterType.BOOLEAN, null).equals(new OldParameter("Null value", ParameterType.BOOLEAN, null)));
-		Assert.assertFalse(new OldParameter("Different type", ParameterType.BOOLEAN, null).equals(new OldParameter("Different type", ParameterType.INTEGER, null)));
-		Assert.assertFalse(new OldParameter("Different name", ParameterType.INTEGER, null).equals(new OldParameter("Name", ParameterType.INTEGER, null)));
-		Assert.assertFalse(new OldParameter("Different value", ParameterType.INTEGER, 1).equals(new OldParameter("Different value", ParameterType.INTEGER, 2)));
-		Assert.assertFalse(new OldParameter("Different value", ParameterType.INTEGER, 1).equals(new OldParameter("Different value", ParameterType.INTEGER, null)));
-		Assert.assertTrue(new OldParameter("Same value", ParameterType.INTEGER, 1).equals(new OldParameter("Same value", ParameterType.INTEGER, 1)));
+		Assert.assertNotEquals(new OldParameter("Null", ParameterType.BOOLEAN, null), null);
+		// Declared as Object, as equals() takes any object
+		Object number = Integer.valueOf(1);
+		Assert.assertNotEquals(new OldParameter("Different class", ParameterType.BOOLEAN, null), number);
+		Assert.assertEquals(new OldParameter("Null value", ParameterType.BOOLEAN, null), new OldParameter("Null value", ParameterType.BOOLEAN, null));
+		Assert.assertNotEquals(new OldParameter("Different type", ParameterType.BOOLEAN, null), new OldParameter("Different type", ParameterType.INTEGER, null));
+		Assert.assertNotEquals(new OldParameter("Different name", ParameterType.INTEGER, null), new OldParameter("Name", ParameterType.INTEGER, null));
+		Assert.assertNotEquals(new OldParameter("Different value", ParameterType.INTEGER, 1), new OldParameter("Different value", ParameterType.INTEGER, 2));
+		Assert.assertNotEquals(new OldParameter("Different value", ParameterType.INTEGER, 1), new OldParameter("Different value", ParameterType.INTEGER, null));
+		Assert.assertEquals(new OldParameter("Same value", ParameterType.INTEGER, 1), new OldParameter("Same value", ParameterType.INTEGER, 1));
 		OldParameter param = new OldParameter("Equivalent", ParameterType.INTEGER, 1);
-		Assert.assertTrue(param.equals(param));
+		// The same object, through another variable
+		var same = param;
+		Assert.assertEquals(same, param);
 	}
 
 	@Test
@@ -136,13 +139,8 @@ public class ParameterTest {
 		Assert.assertEquals("getFontAsString courier", "Courier;3;8", OldParameter.getFontAsString(new Font("Courier", Font.ITALIC|Font.BOLD, 8)));
 	}
 
-//	@Test
-//	public void testHashCode() {
-//		Assert.assertEquals("HashCode", 3557732, new Parameter("test", ParameterType.BOOLEAN, Boolean.TRUE).hashCode());
-//	}
-
 	private OldParameter parseValue(ParameterType type, String value) {
-		OldParameter p = new OldParameter("test", type, null);
+		var p = new OldParameter("test", type, null);
 		p.parseValue(value);
 		return p;
 	}

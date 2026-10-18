@@ -38,7 +38,7 @@ import droid64.cfg.Bookmark;
 import droid64.cfg.BookmarkHandler;
 import droid64.cfg.BookmarkList;
 import droid64.cfg.BookmarkType;
-import droid64.d64.DirEntry;
+import droid64.d64.FtpListing;
 import droid64.d64.Utility;
 
 /**
@@ -50,6 +50,8 @@ public final class BookmarkTree extends JTree {
 	public static final String DOC_TYPE = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
 	private static final Icon DISKIMAGE_ICON = MetalIconFactory.getTreeFloppyDriveIcon();
 	private static final Icon DIRECTORY_ICON = MetalIconFactory.getTreeFolderIcon();
+	/** A folder on an FTP server: a computer */
+	private static final Icon FTP_ICON = MetalIconFactory.getTreeComputerIcon();
 
 	private DefaultTreeModel model = null;
 	private BookmarkList bookmarkList = null;
@@ -57,7 +59,7 @@ public final class BookmarkTree extends JTree {
 	private List<JButton> buttons = new ArrayList<>();
 	private final MainPanel mainPanel;
 	private File file = null;
-	private final transient ConsoleStream consoleStream;
+	private final transient StringOutputStream consoleStream;
 
 	/**
 	 * Constructor
@@ -65,7 +67,7 @@ public final class BookmarkTree extends JTree {
 	 * @param parent        the main panel
 	 * @param consoleStream the stream for errors
 	 */
-	public BookmarkTree(MainPanel parent, ConsoleStream consoleStream) {
+	public BookmarkTree(MainPanel parent, StringOutputStream consoleStream) {
 		this.mainPanel = parent;
 		this.consoleStream = consoleStream;
 		setup();
@@ -130,12 +132,7 @@ public final class BookmarkTree extends JTree {
 
 		model.reload();
 
-		mi.addActionListener(e -> {
-			var dp = mainPanel.getActiveDiskPanel();
-			if (dp != null) {
-				dp.doubleClickedLocalfile(new File(bookmark.getPath()), 0);
-			}
-		});
+		mi.addActionListener(e -> openBookmark(bookmark));
 		return mi;
 	}
 
@@ -174,7 +171,14 @@ public final class BookmarkTree extends JTree {
 			}
 		});
 
-		setCellRenderer(new DefaultTreeCellRenderer() {
+		setCellRenderer(createCellRenderer());
+	}
+
+	/**
+	 * @return the renderer, which shows bookmarks with their name and an icon for their type
+	 */
+	private DefaultTreeCellRenderer createCellRenderer() {
+		return new DefaultTreeCellRenderer() {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -189,7 +193,7 @@ public final class BookmarkTree extends JTree {
 					case DISKIMAGE:
 						return getLabel(b.getName(), DISKIMAGE_ICON, sel);
 					case DIRECTORY:
-						return getLabel(b.getName(), DIRECTORY_ICON, sel);
+						return getLabel(b.getName(), getDirectoryIcon(b), sel);
 					default:
 					}
 				}
@@ -205,14 +209,14 @@ public final class BookmarkTree extends JTree {
 				lbl.setFont(fnt.deriveFont(fnt.getStyle() & ~Font.BOLD));
 				return lbl;
 			}
-		});
+		};
 	}
 
 	/**
 	 * @param selectedObject the object selected in the tree
 	 * @return the popup menu for the selected object
 	 */
-	private JPopupMenu createPopupMenu(DefaultMutableTreeNode selectedNode) {
+	JPopupMenu createPopupMenu(DefaultMutableTreeNode selectedNode) {
 		var popup = new JPopupMenu();
 		var selectedBookmark = Optional.ofNullable(selectedNode).map(DefaultMutableTreeNode::getUserObject)
 				.filter(Bookmark.class::isInstance).map(Bookmark.class::cast).orElse(null);
@@ -324,26 +328,8 @@ public final class BookmarkTree extends JTree {
 		var dp = mainPanel.getActiveDiskPanel();
 		if (dp != null) {
 
-			if (b.isZipped()) {
-				// TODO
-			}
-
-			var f = new File(b.getPath());
-			if (!f.exists() && f.getParentFile() != null && f.getParentFile().isFile()) {
-				var pf = f.getParentFile();
-				dp.doubleClickedLocalfile(pf, 0);
-
-				if (dp.isZipFileLoaded()) {
-					Integer n = dp.getDirEntries().filter(d -> f.getName().equals(d.getName())).findFirst()
-							.map(DirEntry::getNumber).orElse(null);
-					if (n != null) {
-						dp.doubleClickedRow(n.intValue() - 1);
-					}
-				}
-
-			} else {
-				dp.doubleClickedLocalfile(f, 0);
-			}
+			// Also within archives, at any depth, and on FTP servers
+			dp.openPath(b.getPath());
 
 			dp.setSelectedRow(b.getSelectedNo());
 
@@ -363,11 +349,16 @@ public final class BookmarkTree extends JTree {
 		}
 	}
 
+	/** @return the icon of a folder bookmark: a computer for a folder on an FTP server */
+	static Icon getDirectoryIcon(Bookmark b) {
+		return FtpListing.isFtpUrl(b.getPath()) ? FTP_ICON : DIRECTORY_ICON;
+	}
+
 	private void loadTree(DefaultMutableTreeNode root, JMenuItem menu, List<Bookmark> list) {
 		for (var b : list) {
 			switch (b.getBookmarkType()) {
 			case DIRECTORY:
-				addBookmark(root, menu, b, DIRECTORY_ICON);
+				addBookmark(root, menu, b, getDirectoryIcon(b));
 				break;
 			case DISKIMAGE:
 				addBookmark(root, menu, b, DISKIMAGE_ICON);

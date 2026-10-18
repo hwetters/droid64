@@ -3,12 +3,10 @@ package droid64.d64;
 import java.io.File;
 import java.util.Arrays;
 
-import javax.swing.JTextArea;
-
 import org.junit.Assert;
 import org.junit.Test;
 
-import droid64.gui.ConsoleStream;
+import droid64.gui.StringOutputStream;
 
 /**<pre style='font-family:sans-serif;'>
  * Created on 21.06.2004
@@ -47,26 +45,29 @@ public class DiskImageTest extends DiskImageBaseTest {
 
 		Assert.assertFalse(new CbmException("test").toString().isEmpty());
 
-		Assert.assertFalse(new DirEntry(new CbmFile(), 1).toString().isEmpty());
-		Assert.assertFalse(new DirEntry(new CpmFile(), 1).toString().isEmpty());
+		Assert.assertFalse(new DirEntry(new CbmFile(), 1, null).toString().isEmpty());
+		Assert.assertFalse(new DirEntry(new CpmFile(), 1, null).toString().isEmpty());
 	}
 
 	@Override
 	public void testBlankNewImage() throws Exception {
+		// ignored
 	}
 
 	@Override
 	public void testImportExportSizes() throws Exception {
+		// ignored
 	}
 
 	@Override
 	public void testImportExportNumFiles() throws Exception {
+		// ignored
 	}
 
 	@Test
 	public void testSequence() throws Exception {
 		final byte[] data = generateRandom(65534);
-		var consoleStream = new ConsoleStream(new JTextArea());
+		var consoleStream = new StringOutputStream();
 		byte[] copy =
 				test(new D88(DiskImageType.D88, consoleStream), getTempFile(".d88"),
 				test(new D82(DiskImageType.D82, consoleStream), getTempFile(".d82"),

@@ -388,7 +388,7 @@ public class ProgramParser {
 	}
 
 	/**
-	 * Create hexadecimal string from 2 bytes a poistion pos in data.
+	 * Create hexadecimal string from 2 bytes a position pos in data.
 	 *
 	 * @param data
 	 * @param pos

@@ -1,8 +1,13 @@
 package droid64;
 
+import java.awt.Frame;
+
 import javax.swing.JFrame;
 
+import droid64.d64.FtpListing;
 import droid64.d64.Utility;
+import droid64.gui.BrowserSupport;
+import droid64.gui.FtpProgressRunner;
 import droid64.gui.MainPanel;
 import droid64.gui.Resources;
 import droid64.gui.Setting;
@@ -44,9 +49,23 @@ public class DroiD64 {
 	}
 
 	public static void main(String[] args) {
+		if (BrowserSupport.IN_BROWSER) {
+			// Load the class before any fonts, as it notes when the application started
+			BrowserSupport.class.getName();
+		}
 		Setting.load();
 		JFrame mainFrame = new JFrame();
-		new MainPanel(mainFrame).parseCommandLine(args);
+		if (!BrowserSupport.IN_BROWSER) {
+			// Slow FTP transfers show their progress, and can be cancelled
+			FtpListing.setRunner(new FtpProgressRunner(mainFrame));
+		}
+		var mainPanel = new MainPanel(mainFrame);
+		mainPanel.parseCommandLine(args);
 		mainFrame.setVisible(true);
+		if (BrowserSupport.IN_BROWSER) {
+			// The window fills the page in a web browser, and shows files when they are uploaded
+			mainFrame.setExtendedState(Frame.MAXIMIZED_BOTH);
+			BrowserSupport.start(mainPanel);
+		}
 	}
 }

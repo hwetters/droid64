@@ -67,7 +67,14 @@ public class BAMPanel extends JPanel {
 	private final JButton saveButton = new JButton(Utility.getMessage(Resources.DROID64_BAM_SAVE));
 	private final JLabel diskNameLabel = new JLabel();
 	private final BamTableModel tableModel = new BamTableModel();
-	private final JTable bamTable = new JTable(tableModel);
+	private final JTable bamTable = new JTable(tableModel) {
+		private static final long serialVersionUID = 1L;
+		/** Fill the width when the columns fit, else keep their width and scroll horizontally. */
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return getParent() == null || getPreferredSize().width <= getParent().getWidth();
+		}
+	};
 	private final JRadioButton viewModeButton = createRadioButton(Resources.DROID64_BAM_VIEW,
 			Resources.DROID64_BAM_VIEW_TOOLTIP);
 	private final JRadioButton editModeButton = createRadioButton(Resources.DROID64_BAM_EDIT,
@@ -190,6 +197,8 @@ public class BAMPanel extends JPanel {
 		var columnModel = bamTable.getColumnModel();
 		for (int i = 0; i < columnModel.getColumnCount(); i++) {
 			columnModel.getColumn(i).setMinWidth(i == 0 ? 50 : 10);
+			// Sectors are about square, more of them than fit makes the table scroll
+			columnModel.getColumn(i).setPreferredWidth(i == 0 ? 50 : Math.max(10, bamTable.getRowHeight()));
 		}
 
 		GuiHelper.setPreferredSize(this, 2, 2);
@@ -233,10 +242,10 @@ public class BAMPanel extends JPanel {
 
 	private void setUsed(int row, int col, boolean used) {
 		if (used) {
-			diskImage.markSectorUsed(row + diskImage.getFirstTrack(), col - 1);
+			diskImage.markSectorUsed(row + diskImage.getFirstTrack(), diskImage.getSectorForColumn(col));
 			tableModel.setValueAt(BamState.USED, row, col);
 		} else {
-			diskImage.markSectorFree(row + diskImage.getFirstTrack(), col - 1);
+			diskImage.markSectorFree(row + diskImage.getFirstTrack(), diskImage.getSectorForColumn(col));
 			tableModel.setValueAt(BamState.FREE, row, col);
 		}
 	}
@@ -244,7 +253,7 @@ public class BAMPanel extends JPanel {
 	private void viewBlock(int row, int col, MainPanel mainPanel) {
 		try {
 			int track = row + diskImage.getFirstTrack();
-			int sector = col - 1 + diskImage.getFirstSector();
+			int sector = diskImage.getSectorForColumn(col);
 			new HexViewPanel(DroiD64.PROGNAME + " - Block view", mainPanel, track, sector, diskImage).showDialog();
 		} catch (CbmException e) { // NOSONAR
 			mainPanel.appendConsole("Failed to get data.\n" + e.getMessage());
@@ -372,7 +381,7 @@ public class BAMPanel extends JPanel {
 			label.setBackground(table.getBackground());
 			if (row >= 0 && column > 0 && bamPanel.diskImage != null) {
 				int t = row + bamPanel.diskImage.getFirstTrack();
-				int s = column + ( bamPanel.diskImage.getFirstSector() - 1);
+				int s = bamPanel.diskImage.getSectorForColumn(column);
 				label.setToolTipText(""+t+":"+s);
 			}
 			if (column == 0) {

@@ -9,7 +9,7 @@ import java.util.stream.IntStream;
 import droid64.d64.ValidationError.Error;
 import droid64.gui.BAMPanel.BamState;
 import droid64.gui.BAMPanel.BamTrack;
-import droid64.gui.ConsoleStream;
+import droid64.gui.StringOutputStream;
 
 /**
 * Created on 2024-01-10
@@ -43,6 +43,8 @@ public class D90 extends DiskImage {
 	private static final int TRACK_SECTORS	= 32;
 	/** Number of tracks (153) */
 	private static final int TRACK_COUNT	= 153;
+	/** The tracks are numbered from 0, so this is the last one. Track 0 is not used for files. */
+	private static final int LAST_TRACK	= TRACK_COUNT - 1;
 	/** D9060 head count (4) */
 	private static final int D9060_HEAD_COUNT = 4;
 	/** D9060 head count (6) */
@@ -51,30 +53,30 @@ public class D90 extends DiskImage {
 	public static final int D9060_SIZE = 5013504;
 	/** D90 D9090 size (153 * 32 * 6 * 256 : 29376 blocks) */
 	public static final int D9090_SIZE = 7520256;
-	
+
 	private static final int DIR_INTERLEAVE = 3;
 	private static final int DATA_INTERLEAVE = 10;
-	
+
 	/** 1 byte for free sectors on track, and one bit per sector (4 bytes / 32 bits) for each head */
-	private static final int BYTES_PER_BAM_GROUP = 5;	
+	private static final int BYTES_PER_BAM_GROUP = 5;
 	/** Max number of files in D9060 image */
 	protected static final int D9060_FILE_NUMBER_LIMIT = 17275;
 	/** Max number of files in D9090 image */
 	protected static final int D9090_FILE_NUMBER_LIMIT = 25922;
-	
+
 	/** List with track/sector to BAM sectors. Should be 20. */
 	private final transient List<TrackSector> bamSectors = new ArrayList<>();
 
 	private int headCount = 0;
 	private int d90size = 0;
-	
+
 	/**
 	 * Default constructor
 	 *
 	 * @param imageFormat
 	 * @param consoleStream
 	 */
-	public D90(DiskImageType imageFormat, ConsoleStream consoleStream) {
+	public D90(DiskImageType imageFormat, StringOutputStream consoleStream) {
 		this.feedbackStream = consoleStream;
 		updateImageType(imageFormat);
 	}
@@ -83,16 +85,16 @@ public class D90 extends DiskImage {
 		this.imageFormat  = imageFormat;
 		this.d90size = imageFormat == DiskImageType.D90_9090 ? D9090_SIZE : D9060_SIZE;
 		this.headCount = imageFormat == DiskImageType.D90_9090 ? D9090_HEAD_COUNT : D9060_HEAD_COUNT;
-		bam = new CbmBam(TRACK_COUNT, BYTES_PER_BAM_GROUP * headCount - 1);		
+		bam = new CbmBam(TRACK_COUNT, BYTES_PER_BAM_GROUP * headCount - 1);
 		initCbmFile(imageFormat == DiskImageType.D90_9090 ? D9090_FILE_NUMBER_LIMIT : D9060_FILE_NUMBER_LIMIT);
 	}
-	
+
 	/**
 	 * Constructor
 	 * @param imageData
 	 * @param consoleStream
 	 */
-	public D90(DiskImageType imageFormat, byte[] imageData, ConsoleStream consoleStream) {
+	public D90(DiskImageType imageFormat, byte[] imageData, StringOutputStream consoleStream) { // NOSONAR the signature DiskImageType.getInstance uses: the size tells 9060 from 9090
 		this.feedbackStream = consoleStream;
 		updateImageType(imageData.length == D9060_SIZE ? DiskImageType.D90_9060 : DiskImageType.D90_9090 );
 		cbmDisk = imageData;
@@ -121,12 +123,12 @@ public class D90 extends DiskImage {
 	@Override
 	public int getBlocksFree() {
 		int blocksFree = 0;
-		if (cbmDisk != null) {			
+		if (cbmDisk != null) {
 			for (int track = 1; track < getTrackCount(); track++) {
 				blocksFree = blocksFree + bam.getFreeSectors(track+1);
 			}
 		}
-		return blocksFree;	
+		return blocksFree;
 	}
 
 	@Override
@@ -141,27 +143,27 @@ public class D90 extends DiskImage {
 	public void readBAM() {
 		getBamSectors();
 		int headerOffset = getSectorOffset(getHeaderBlock());
-		bam.setDiskName(Utility.getString(cbmDisk, headerOffset + 0x06, DISK_NAME_LENGTH));
-		bam.setDiskId(Utility.getString(cbmDisk, headerOffset + 0x18, DISK_ID_LENGTH));
+		bam.setDiskName(Utility.getCbmString(cbmDisk, headerOffset + 0x06, DISK_NAME_LENGTH));
+		bam.setDiskId(Utility.getCbmString(cbmDisk, headerOffset + 0x18, DISK_ID_LENGTH));
 		bam.setDiskDosType(getCbmDiskValue(headerOffset + 2 ));
-		
+
 		for (int track = 0; track < TRACK_COUNT; track++) {
 			try {
 				int pos = getBamTrackPos(track);
 				int free = 0;
 				for (int h = 0; h < headCount; h++) {
 					free += getCbmDiskValue(pos + BYTES_PER_BAM_GROUP * h);
-					for (int i = 1; i < BYTES_PER_BAM_GROUP; i++) {					
+					for (int i = 1; i < BYTES_PER_BAM_GROUP; i++) {
 						bam.setTrackBits(track + 1, i + (BYTES_PER_BAM_GROUP - 1) * h, getCbmDiskValue(pos + i + BYTES_PER_BAM_GROUP * h));
 					}
 				}
 				bam.setFreeSectors(track + 1, free);
 			} catch (BadSectorException ex) {
 				// should not happen
-				bam.setFreeSectors(track + 1, 0);				
+				bam.setFreeSectors(track + 1, 0);
 			}
 		}
-		checkImageFormat();		
+		checkImageFormat();
 	}
 
 	@Override
@@ -210,7 +212,7 @@ public class D90 extends DiskImage {
 			thisTrack = block.track;
 			thisSector = block.sector;
 			markSectorUsed(thisTrack, thisSector);
-			if (dataRemain >= (BLOCK_SIZE - 2)) {
+			if (dataRemain > (BLOCK_SIZE - 2)) {
 				block = findNextCopyBlock(block, DATA_INTERLEAVE, false);
 				if (block != null) {
 					fillSector(thisTrack, thisSector, dataPos, block.track, block.sector, saveData);
@@ -237,8 +239,8 @@ public class D90 extends DiskImage {
 	protected void setDiskName(String newDiskName, String newDiskID) {
 		feedbackStream.append("setDiskName: '").append(newDiskName).append("', '").append(newDiskID).append("'\n");
 		int headerPos = getSectorOffset(getHeaderBlock());
-		Utility.setPaddedString(cbmDisk, headerPos + 0x06, newDiskName, DISK_NAME_LENGTH);
-		Utility.setPaddedString(cbmDisk, headerPos + 0x18, newDiskID, DISK_ID_LENGTH);
+		Utility.setPetsciiPadded(cbmDisk, headerPos + 0x06, newDiskName, DISK_NAME_LENGTH);
+		Utility.setPetsciiPadded(cbmDisk, headerPos + 0x18, getHeaderId(newDiskID), DISK_ID_LENGTH);
 	}
 
 	@Override
@@ -251,13 +253,13 @@ public class D90 extends DiskImage {
 				int entryPos = getSectorOffset(dirBlock);
 				dirBlock = new TrackSector(getCbmDiskValue(entryPos + 0),  getCbmDiskValue(entryPos + 1));
 				if (dirBlock.track < 0 || dirBlock.sector < 0) {
-					throw new IllegalArgumentException("ERROR: Out of dir blocks: "+dirBlock);			
+					throw new IllegalArgumentException("ERROR: Out of dir blocks: "+dirBlock);
 				}
 				feedbackStream.append("LongDirectory: ")
 					.append(entryNum).append(" dirEntrys remain, next: ").append(dirBlock).append('\n');
 				entryNum -= 8;
 			}
-		}		
+		}
 		int pos = getSectorOffset(dirBlock) + entryNum * DIR_ENTRY_SIZE;
 		setCbmDiskValue(pos + 0, cbmFile.getDirTrack());
 		setCbmDiskValue(pos + 1, cbmFile.getDirSector());
@@ -277,7 +279,7 @@ public class D90 extends DiskImage {
 		feedbackStream.append("writeSingleDirectoryEntry: dirpos=").append(cbmFile.getDirPosition()).append('\n');
 		cbmFile.toBytes(cbmDisk, where);
 	}
-	
+
 	@Override
 	public boolean saveNewImage(File file, String newDiskName, String newDiskID) {
 		cbmDisk = new byte[d90size];
@@ -291,7 +293,7 @@ public class D90 extends DiskImage {
 			setCbmDiskValue(bo + 0x01, i == bamBlockTracks.length - 1 ? 0xff : 0);
 			// previous BAM
 			setCbmDiskValue(bo + 0x02, i == 0 ? 0xff : bamBlockTracks[i - 1]);
-			setCbmDiskValue(bo + 0x03, i == 0 ? 0xff : 0);	
+			setCbmDiskValue(bo + 0x03, i == 0 ? 0xff : 0);
 			// min/low track
 			setCbmDiskValue(bo + 0x04, i * 8);
 			setCbmDiskValue(bo + 0x05, Math.min((i + 1) * 8, TRACK_COUNT));
@@ -309,7 +311,7 @@ public class D90 extends DiskImage {
 		markSectorUsed(76,10);	// dir
 		markSectorUsed(76,20);	// header
 		for (int t : bamBlockTracks) {
-			markSectorUsed(t, 0);			
+			markSectorUsed(t, 0);
 		}
 		// BadBlock
 		Arrays.fill(cbmDisk, BLOCK_SIZE * 1, BLOCK_SIZE * 2, (byte)0xff);
@@ -324,7 +326,7 @@ public class D90 extends DiskImage {
 		setCbmDiskValue(hdrPos + 0x1b, 0x33, 0x41);
 		setDiskName(Utility.cbmFileName(newDiskName, DISK_NAME_LENGTH), Utility.cbmFileName(newDiskID, DISK_ID_LENGTH));
 
-		return saveAs(file);
+		return saveNew(file);
 	}
 
 	@Override
@@ -352,9 +354,10 @@ public class D90 extends DiskImage {
 			if (entryPos != -1) {
 				writeSingleDirectoryEntry(cbmFile, entryPos);
 				filesUsedCount++;	// increase the maximum file numbers
+				markDirectoryChanged();
 				return true;
 			}
-		} 
+		}
 		feedbackStream.append("Error: Could not find a free directory sector for new directory entries.\n");
 		return false;
 	}
@@ -425,16 +428,21 @@ public class D90 extends DiskImage {
 		}
 		return true;
 	}
-	
+
 	/**
 	 * Find first free directory entry.
 	 * Looks through the allocated directory sectors.
 	 * @return number of next free directory entry, or -1 if none is free.
 	 */
-	private int findFreeDirEntry() {
+	int findFreeDirEntry() {
 		var dirBlock = getDirBlock();
 		int dirPosition = 0;
+		var guard = new CyclicGuard<TrackSector>();
 		do {
+			if (!isNextInChain(guard, dirBlock.track, dirBlock.sector)) {
+				feedbackStream.append("Error: The directory chain is damaged at ").append(dirBlock.track).append('/').append(dirBlock.sector).append(".\n");
+				return -1;
+			}
 			int dataPosition = getSectorOffset(dirBlock);
 			for (int i = 0; i < DIR_ENTRIES_PER_SECTOR; i++) {
 				int fileType = cbmDisk[dataPosition + (i * DIR_ENTRY_SIZE) + 0x02] & 0xff;
@@ -455,14 +463,14 @@ public class D90 extends DiskImage {
 			return -1;
 		}
 	}
-	
+
 	@Override
 	public BamTrack[] getBamTable() {
-		BamTrack[] bamEntry = new BamTrack[TRACK_COUNT];
+		var bamEntry = new BamTrack[TRACK_COUNT];
 		IntStream.range(0, TRACK_COUNT).forEach(trk -> {
 			bamEntry[trk] = new BamTrack(trk + getFirstTrack(), TRACK_SECTORS * headCount + 1);
 			Arrays.fill(bamEntry[trk].bam, BamState.INVALID);
-		});		
+		});
 		for (int trk = 0; trk < TRACK_COUNT; trk++) {
 			for (int h = 0; h < headCount ; h++) {
 				int sec = getFirstSector() + h * TRACK_SECTORS;
@@ -486,10 +494,16 @@ public class D90 extends DiskImage {
 			bamEntry[trk].bam[sec] = BamState.FREE;
 		}
 	}
-	
+
 	@Override
 	public int getSectorOffset(int track, int sector) {
 		return (track * TRACK_SECTORS * headCount + sector ) * BLOCK_SIZE;
+	}
+
+	/** DOS 2.7 and later make REL files with a super side sector */
+	@Override
+	protected boolean hasSuperSideSectors() {
+		return true;
 	}
 
 	@Override
@@ -497,25 +511,118 @@ public class D90 extends DiskImage {
 		if (isCpmImage()) {
 			throw new CbmException("Delete not yet implemented for CP/M format.");
 		}
-		var fileType = cbmFile.getFileType();
-		cbmFile.setFileType(FileType.DEL);
-		cbmFile.setFileScratched(true);
-		int dirEntryNumber = cbmFile.getDirPosition();
-		int dirEntryPos = getDirectoryEntryPosition(dirEntryNumber);
-		if (dirEntryPos != -1) {
-			setCbmDiskValue(dirEntryPos + 0x02, 0);
-			// Free used blocks
-			freeBlocks(cbmFile.getTrack(), cbmFile.getSector());
-			if (fileType == FileType.REL && cbmFile.getRelTrack() != 0) {
-				freeBlocks(cbmFile.getRelTrack(), cbmFile.getRelSector());
-			}
+		scratchFile(cbmFile, getDirectoryEntryPosition(cbmFile.getDirPosition()));
+	}
+
+	/**
+	 * Check a block of the directory chain, and mark it as used.
+	 * @param dirBlock the block
+	 * @param bamEntry the blocks seen so far, FALSE when used
+	 * @param dirErrorList the blocks of the chain which were already used
+	 * @return true to follow the chain on, false when it can't be followed
+	 */
+	private boolean validateDirBlock(TrackSector dirBlock, Boolean[][] bamEntry, List<TrackSector> dirErrorList) {
+		if (errors > 1000) {
+			getValidationErrorList().add(ValidationError.Error.ERROR_TOO_MANY.getError(dirBlock));
+			return false;
+		} else if (dirBlock.track >= bamEntry.length || dirBlock.sector >= bamEntry[dirBlock.track].length) {
+			getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_OUTSIDE_IMAGE.getError(dirBlock));
+			errors++;
+			return false;
+		} else if (bamEntry[dirBlock.track][dirBlock.sector] == null) {
+			bamEntry[dirBlock.track][dirBlock.sector] = Boolean.FALSE;
+			return true;
+		}
+		errors++;
+		var thisBlock = new TrackSector(dirBlock);
+		if (dirErrorList.contains(thisBlock)) {
+			// A loop in the chain
+			getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_ALREADY_SEEN.getError(dirBlock));
+			return false;
+		}
+		dirErrorList.add(thisBlock);
+		if (bamEntry[dirBlock.track][dirBlock.sector].equals(Boolean.FALSE)) {
+			getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_ALREADY_USED.getError(dirBlock));
 		} else {
-			feedbackStream.append("Error: Failed to delete ").append(cbmFile.getName());
+			getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_ALREADY_FREE.getError(dirBlock));
+		}
+		return true;
+	}
+
+	/**
+	 * Follow the chain of directory blocks, and mark them as used.
+	 */
+	private void validateDirChain(Boolean[][] bamEntry) {
+		var dirBlock = getDirBlock();
+		var dirErrorList = new ArrayList<TrackSector>();
+		do {
+			int dirBlkPos = getSectorOffset(dirBlock);
+			if (!validateDirBlock(dirBlock, bamEntry, dirErrorList)) {
+				break;
+			}
+			dirBlock.track = getCbmDiskValue(dirBlkPos + 0x00);
+			dirBlock.sector = getCbmDiskValue(dirBlkPos + 0x01);
+		} while (dirBlock.track != 0x00);
+	}
+
+	/**
+	 * Follow each file and check its data blocks.
+	 */
+	private void validateFiles(Boolean[][] bamEntry) {
+		validateFiles(bamEntry, getHeaderBlock(), (t, s, n) -> validateFileData(new TrackSector(t, s), bamEntry, n));
+	}
+
+	/**
+	 * Compare a sector in the BAM with the files, and repair it when asked to.
+	 * @param fileFree false when a file uses the sector, null when nothing does
+	 * @param bamList the BAM sectors, which are used without a file
+	 */
+	private void validateBamSector(TrackSector block, Boolean fileFree, List<Error> repairList, List<TrackSector> bamList) {
+		var bamFree = Boolean.valueOf(isSectorFree(block));
+		if (fileFree == null && bamFree || bamFree.equals(fileFree)) {
+			// no action
+			return;
+		}
+		// The BAM can't say used here, as it would have matched
+		if (Boolean.FALSE.equals(fileFree)) {
+			usedSectorIsFree(block, repairList);
+		} else if (block.track != 0 && block.track != 0xff){
+			unusedSectorIsAllocated(block, repairList, bamList);
+		}
+	}
+
+	/** A file uses the sector, but the BAM says it is free: mark it as used, or report it. */
+	private void usedSectorIsFree(TrackSector block, List<Error> repairList) {
+		if (repairList != null && repairList.contains(ValidationError.Error.ERROR_USED_SECTOR_IS_FREE)) {
+			markSectorUsed(block);
+			feedbackStream.append("Info: marked sector ").append(block).append(" as used.\n");
+		} else {
+			getValidationErrorList().add(ValidationError.Error.ERROR_USED_SECTOR_IS_FREE.getError(block));
+			errors++;
+		}
+	}
+
+	/**
+	 * No file uses the sector, but the BAM says it is used: mark it as free, or report it. The BAM sectors and the
+	 * header are used without a file.
+	 */
+	private void unusedSectorIsAllocated(TrackSector block, List<Error> repairList, List<TrackSector> bamList) {
+		if (bamList.contains(block) || block.equals(getHeaderBlock())) {
+			// Used by the BAM or the header, which are not in any chain of files
+			return;
+		}
+		if (repairList != null && repairList.contains(ValidationError.Error.ERROR_UNUSED_SECTOR_IS_ALLOCATED)) {
+			markSectorFree(block);
+			feedbackStream.append("Info: marked sector ").append(block).append(" as free.\n");
+		} else {
+			getValidationErrorList().add(ValidationError.Error.ERROR_UNUSED_SECTOR_IS_ALLOCATED.getError(block));
+			warnings++;
 		}
 	}
 
 	@Override
 	public Integer validate(List<Error> repairList) {
+		readDirectoryBeforeValidation();
 		getValidationErrorList().clear();
 
 		// reset with nulls
@@ -530,82 +637,13 @@ public class D90 extends DiskImage {
 		// read all the chains of BAM/directory blocks. Mark each block as used and also check that
 		// the block is not already marked as used. It would mean a block is referred to twice.
 		// first check the chain of directory blocks.
-		var dirBlock = getDirBlock();
-		var dirErrorList = new ArrayList<TrackSector>();
-		do {
-			int dirBlkPos = getSectorOffset(dirBlock);
-			if (errors > 1000) {
-				getValidationErrorList().add(ValidationError.Error.ERROR_TOO_MANY.getError(dirBlock));
-				break;
-			} else if (dirBlock.track >= bamEntry.length || dirBlock.sector >= bamEntry[dirBlock.track].length) {
-				getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_OUTSIDE_IMAGE.getError(dirBlock));
-				errors++;
-				break;
-			} else if (bamEntry[dirBlock.track][dirBlock.sector] == null) {
-				bamEntry[dirBlock.track][dirBlock.sector] = Boolean.FALSE;
-			} else {
-				errors++;
-				var thisBlock = new TrackSector(dirBlock);
-				if (dirErrorList.contains(thisBlock)) {
-					getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_ALREADY_SEEN.getError(dirBlock));
-					break;
-				} else {
-					dirErrorList.add(thisBlock);
-				}
-				if (bamEntry[dirBlock.track][dirBlock.sector].equals(Boolean.FALSE)) {
-					getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_ALREADY_USED.getError(dirBlock));
-				} else {
-					getValidationErrorList().add(ValidationError.Error.ERROR_DIR_SECTOR_ALREADY_FREE.getError(dirBlock));
-				}
-			}
-			dirBlock.track = getCbmDiskValue(dirBlkPos + 0x00);
-			dirBlock.sector = getCbmDiskValue(dirBlkPos + 0x01);
-		} while (dirBlock.track != 0x00);
-
-		// follow each file and check data blocks
-		for (int n=0; n < getCbmFileSize(); n++) {
-			var cf = getCbmFile(n);
-			var startBlock = new TrackSector(cf.getTrack(), cf.getSector());
-			if (cf.getFileType() == FileType.CBM) {
-				getValidationErrorList().add(ValidationError.Error.ERROR_PARTITIONS_UNSUPPORTED.getError(startBlock, cf.getName()));
-				errors++;
-			} else if (cf.getFileType() != FileType.DEL&&startBlock.track != 0) {
-					validateFileData(startBlock, bamEntry, n);
-					if (cf.getFileType() == FileType.REL && cf.getRelTrack() != 0) {
-						// Follow REL file side sectors
-						validateFileData(new TrackSector(cf.getRelTrack(), cf.getRelSector()), bamEntry, n);
-					}
-			}
-		}
-
+		validateDirChain(bamEntry);
+		validateFiles(bamEntry);
 		// iterate BAM and verify used blocks is matching what we got when following data chains above.
 		List<TrackSector> bamList = getBamSectors();
 		for (int trk = 1; trk < getTrackCount(); trk++) {
 			for (int sec = 0; sec < getMaxSectors(trk); sec++) {
-				var block = new TrackSector(trk, sec);
-				var bamFree = Boolean.valueOf(isSectorFree(block));
-				var fileFree = bamEntry[trk][sec];
-				if (fileFree == null && bamFree || bamFree.equals(fileFree)) {
-					// no action
-				} else if (Boolean.FALSE.equals(fileFree) && !Boolean.FALSE.equals(bamFree)) {
-					if (repairList != null && repairList.contains(ValidationError.Error.ERROR_USED_SECTOR_IS_FREE)) {
-						markSectorUsed(block);
-						feedbackStream.append("Info: marked sector ").append(block).append(" as used.\n");
-					} else {
-						getValidationErrorList().add(ValidationError.Error.ERROR_USED_SECTOR_IS_FREE.getError(block));
-						errors++;
-					}
-				} else if (trk != 0 && trk != 0xff){
-					if (repairList != null && repairList.contains(ValidationError.Error.ERROR_UNUSED_SECTOR_IS_ALLOCATED)) {
-						markSectorFree(block);
-						feedbackStream.append("Info: marked sector ").append(block).append(" as free.\n");
-					} else {
-						if (!bamList.contains(block) && !block.equals(getHeaderBlock())) {
-							getValidationErrorList().add(ValidationError.Error.ERROR_UNUSED_SECTOR_IS_ALLOCATED.getError(block));
-							warnings++;
-						}
-					}
-				}
+				validateBamSector(new TrackSector(trk, sec), bamEntry[trk][sec], repairList, bamList);
 			}
 		}
 		return errors + warnings;
@@ -614,7 +652,7 @@ public class D90 extends DiskImage {
 	private void validateFileData(TrackSector startBlock, Boolean[][] bamEntry, int fileNum) {
 		int track = startBlock.track;
 		int sector = startBlock.sector;
-		List<TrackSector> fileErrorList = new ArrayList<>();
+		var fileErrorList = new ArrayList<TrackSector>();
 		do {
 			if (errors > 1000) {
 				getValidationErrorList().add(ValidationError.Error.ERROR_TOO_MANY.getError(track, sector));
@@ -647,13 +685,13 @@ public class D90 extends DiskImage {
 			sector = getCbmDiskValue(getSectorOffset(tmpTrack, tmpSector) + 0x01);
 		} while (track != 0);
 	}
-	
+
 	@Override
 	public boolean isSectorFree(int track, int sector) {
 		try {
 			int trackPos = getBamTrackHeadPos(track, sector);
-			int pos = ((sector % TRACK_SECTORS) / 8) + 1;		
-			int value = getCbmDiskValue(trackPos + pos) & BYTE_BIT_MASKS[(sector % TRACK_SECTORS)  & 0x07];		
+			int pos = ((sector % TRACK_SECTORS) / 8) + 1;
+			int value = getCbmDiskValue(trackPos + pos) & BYTE_BIT_MASKS[(sector % TRACK_SECTORS) & 0x07];
 			return value != 0;
 		} catch (BadSectorException ex) {
 			return false;
@@ -685,14 +723,6 @@ public class D90 extends DiskImage {
 	}
 
 	@Override
-	public int getNextSector(int track, int sector) {
-		if (track < getTrackCount() && sector < TRACK_SECTORS * headCount) {
-			return sector + 1;
-		}
-		return getFirstSector();
-	}
-
-	@Override
 	public TrackSector getSector(int offset) {
 		int t = offset / (TRACK_SECTORS * headCount * BLOCK_SIZE);
 		int s = ((offset - t * TRACK_SECTORS * headCount * BLOCK_SIZE) / BLOCK_SIZE);
@@ -709,7 +739,7 @@ public class D90 extends DiskImage {
 				}
 				bamSectors.add(block);
 				int offset = getSectorOffset(block);
-				block = new TrackSector(cbmDisk[offset + 0x00] & 0xff, cbmDisk[offset + 0x01] & 0xff);			
+				block = new TrackSector(cbmDisk[offset + 0x00] & 0xff, cbmDisk[offset + 0x01] & 0xff);
 			}
 		} catch (IndexOutOfBoundsException | BadSectorException e) {
 			// ignore
@@ -717,7 +747,7 @@ public class D90 extends DiskImage {
 		}
 		return bamSectors;
 	}
-	
+
 	private TrackSector getHeaderBlock() {
 		return new TrackSector(cbmDisk[0x06] & 0xff, cbmDisk[0x07] & 0xff);
 	}
@@ -730,39 +760,33 @@ public class D90 extends DiskImage {
 	public int getFirstTrack() {
 		return DEFAULT_ZERO;
 	}
-	
-	@Override
-	public String getSectorTitle(int i) {
-		return Integer.toString(i-1);
-	}
-	
+
 	@Override
 	public void verifyTrackSector(int track, int sector) throws CbmException {
-		if (track < 0 || track > getTrackCount()) {
+		if (track < 0 || track > LAST_TRACK) {
 			throw new CbmException("Track " + track + " is not valid.");
 		} else if (sector < 0 || sector >= getMaxSectors(track)) {
 			throw new BadSectorException("Invalid sector: ", track, sector);
 		}
 	}
-	
+
 	private int getBamTrackPos(int track) throws BadSectorException {
 		for (var b : bamSectors) {
 			int o = getSectorOffset(b);
 			int p0 = cbmDisk[o + 0x04] & 0xff;
 			int p1 = cbmDisk[o + 0x05] & 0xff;
 			if (track >= p0 && track < p1) {
-				int x = track - p0;				
+				int x = track - p0;
 				return o + 0x10 + x * BYTES_PER_BAM_GROUP * headCount;
-			}			
+			}
 		}
 		throw new BadSectorException("", track, 0);
 	}
-	
+
 	private int getBamTrackHeadPos(int track, int sector) throws BadSectorException {
 		return getBamTrackPos(track) + (sector/TRACK_SECTORS) * BYTES_PER_BAM_GROUP;
 	}
-	
-	
+
 	@Override
 	public String toString() {
 		var buf = new StringBuilder()
@@ -782,56 +806,26 @@ public class D90 extends DiskImage {
 		.append(']');
 		return buf.toString();
 	}
-	
-	private TrackSector getDirBlock() {
+
+	TrackSector getDirBlock() {
 		return new TrackSector(cbmDisk[0x04] & 0xff, cbmDisk[0x05] & 0xff);
 	}
-	
+
 	/**
 	 * Find a sector for the first block of the file,
 	 * @return track/sector or null if none is available.
 	 */
 	private TrackSector findFirstCopyBlock(int interleave) {
 		final int dirTrack = getDirBlock().track;
-		var block = new TrackSector(0, 0);
+		TrackSector block = null;
 		if (geosFormat) {
 			// GEOS formatted disk, so use the other routine, from track one upwards.
-			block.track = 1;
-			block.sector = 0;
-			block = findNextCopyBlock(block, interleave, false);
+			block = findNextCopyBlock(new TrackSector(1, 0), interleave, false);
 		} else {
-			boolean found = false;	// No free sector found yet			
-			int distance = 1;		// On a normal disk, start looking checking the tracks just besides the directory track.
-			while (!found && distance < 128) {
-				// Search until we find a track with free blocks or move too far from the directory track.
-				block.track = dirTrack - distance;
-				if (block.track >= 1 && block.track < TRACK_COUNT && block.track != dirTrack) {
-					// Check track below the directory track
-					found = isTrackFree(block.track + 1);
-				}
-				if (!found) {
-					block.track = dirTrack + distance;
-					if (block.track < TRACK_COUNT && block.track != dirTrack) {
-						// Check track above the directory track
-						found = isTrackFree(block.track + 1);
-					}
-				}
-				distance++;	// Step further away from the directory track and try again.
-			}
-			if (found) {
-				// Found track with at least one free sector. Find a free sector in it.
-				final int maxSector = TRACK_SECTORS * headCount;	// Determine how many sectors there are on that track.
-				block.sector = 0;									// Start off with sector zero.
-				do {
-					found = isSectorFree(block.track, block.sector);
-					if (!found) {
-						block.sector++;	// Try next sector.
-					}
-				} while (!found && block.sector < maxSector);	// Repeat until there is a free sector or run off the track.			
-			}
-			if (!found) {
-				// no track with free sectors, or the track which should have a free sector didn't.
-				block = null;
+			int track = findTrackNearDirTrack(dirTrack);
+			// Disk full when no track has any free blocks.
+			if (track != 0) {
+				block = new TrackSector(track, findFirstFreeSector(track));
 			}
 		}
 		if (block != null) {
@@ -841,113 +835,199 @@ public class D90 extends DiskImage {
 		}
 		return block;
 	}
-	
-	
+
 	/**
-	 * Find a sector for the next block of the file, using variables Track and Sector.
-	 * @param block
-	 * @return sector found, null if no more sectors left
+	 * Look at the tracks just below and above the directory track, and then further away. Track 0 is not used for
+	 * files.
+	 * @return the first track with at least one free sector, or 0 when there is none
+	 */
+	private int findTrackNearDirTrack(int dirTrack) {
+		for (int distance = 1; distance < 128; distance++) {
+			int below = dirTrack - distance;
+			if (below >= 1 && below < TRACK_COUNT && below != dirTrack && hasFreeSector(below)) {
+				return below;
+			}
+			int above = dirTrack + distance;
+			if (above < TRACK_COUNT && above != dirTrack && hasFreeSector(above)) {
+				return above;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * @return true when the track has a free sector. A track which the free counters in the BAM say has free sectors,
+	 * but which has none, is skipped: the disk needs to be validated.
+	 */
+	private boolean hasFreeSector(int track) {
+		if (!isTrackFree(track + 1)) {
+			return false;
+		}
+		if (findFirstFreeSector(track) >= 0) {
+			return true;
+		}
+		feedbackStream.append("Warning: Track ").append(track).append(" should have at least one free sector, but didn't.\n");
+		return false;
+	}
+
+	/**
+	 * @return the first free sector of the track, or -1 when none is free
+	 */
+	private int findFirstFreeSector(int track) {
+		for (int sector = 0; sector < TRACK_SECTORS * headCount; sector++) {
+			if (isSectorFree(track, sector)) {
+				return sector;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * Find a sector for the next block of the file, after the block. Like the 1541: an interleave away on the same
+	 * track, or on the next track away from the directory track, which is used last.
+	 * @param block the last block of the file, which is changed to the next one
+	 * @param interleave the sectors to skip
+	 * @param allowDirTrack true when the directory track may be used
+	 * @return the block, or null when there are no free blocks left
 	 */
 	private TrackSector findNextCopyBlock(TrackSector block, int interleave, boolean allowDirTrack) {
-		
 		final int dirTrack = getDirBlock().track;
-		
-		boolean found ;
-		if ((block.track == 0) || (block.track > TRACK_COUNT)) {
+		if ((block.track == 0) || (block.track > LAST_TRACK)) {
 			// If we somehow already ran off the disk then there are no more free sectors left.
 			return null;
 		}
-
-		int tries = 3;			// Set the number of tries to three.
-		found = false;			// We found no free sector yet.
+		final int maxSector = TRACK_SECTORS * headCount;	// The number of sectors on a track.
+		int tries = 3;
+		boolean found = false;
 		int curTrack = block.track;		// Remember the current track number.
 		while (!found && tries > 0) {
 			// Keep trying until we find a free sector or run out of tries.
 			if (isTrackFree(block.track+1)) {
-
 				// If there's, at least, one free sector on the track then get searching.
-				if (block.track == curTrack || !geosFormat) {
-					// If this is a non-GEOS disk or we're still on the same track of a GEOS-formatted disk then...
-					block.sector = block.sector + interleave;	// Move away an "interleave" number of sectors.
-					if (geosFormat && block.track >= 25) {
-						// Empirical GEOS optimization, get one sector backwards if over track 25.
-						block.sector--;
-					}
-				} else {
-					// For a different track of a GEOS-formatted disk, use sector skew.
-					block.sector = (block.track - curTrack) << 1 + 4 + interleave;
-				}
-				final int maxSector = TRACK_SECTORS * headCount;	// Get the number of sectors on the current track.
-				while (block.sector >= maxSector) {
-					// If we ran off the track then correct the result.
-					block.sector = (block.sector - maxSector) + 1;	// Subtract the number of sectors on the track.
-					if (block.sector > 0 && !geosFormat) {
-						// Empirical optimization, get one sector backwards if beyond sector zero.
-						block.sector--;
-					}
-				}
-				int curSector = block.sector;	// Remember the first sector to be checked.
-				do {
-					found = isSectorFree(block.track, block.sector);
-					if (!found) {
-						block.sector++;	// Try next sector
-					}
-					if (block.sector >= maxSector) {
-						block.sector = 0;	// Went off track, wrap around to sector 0.
-					}
-				} while (!found && block.sector != curSector);	// Continue until finding a free sector, or we are back on the curSector again.
+				setFirstSector(block, curTrack, interleave, maxSector);
+				found = findFreeSector(block, maxSector);
 				if (!found) {
-					// According to the free sector counter in BAM, this track should have free sectors, but it didn't.
-					// Try a different track. Obviously, this disk needs to be validated.
-					feedbackStream.append("Warning: Track ").append(block.track).append(" should have at least one free sector, but didn't.");
-					if (block.track > 1 && block.track <= dirTrack) {
-						block.track = block.track - 1 ;
-					} else if (block.track < TRACK_COUNT && block.track > dirTrack) {
-						block.track = block.track + 1 ;
-						if (block.track == dirTrack) {
-							block.track = block.track + 1 ;
-						}
-					} else {
-						tries--;
-					}
+					tries = skipFullTrack(block, tries, dirTrack);
 				}
 			} else {
-				if (block.track == dirTrack && !allowDirTrack) {
-					// If we already tried the directory track then there are no more tries.
-					tries = 0;
-					feedbackStream.append("Already tried dir track "+dirTrack+"\n");
-				} else {
-					if (block.track < dirTrack) {
-						block.track --;	//If we're below the directory track then move one track downwards.
-						if (block.track < 1) {
-							block.track = dirTrack + 1; //If we ran off the disk then step back to the track just above the directory track and zero the sector number.
-							block.sector = 0;
-							//If there are no tracks available above the directory track then there are no tries left; otherwise just decrease the number of tries.
-							if (block.track <= TRACK_COUNT) {
-								tries--;
-							} else {
-								tries = 0;
-							}
-						}
-					} else {
-						block.track++;	//If we're above the directory track then move one track upwards.
-						if (block.track == dirTrack) {
-							block.track++;
-						}
-						if (block.track > TRACK_COUNT) {
-							block.track = dirTrack - 1;	//If we ran off the disk then step back to the track just below the directory track and zero the sector number.
-							block.sector = 0;
-							//If there are no tracks available below the directory track then there are no tries left; otherwise just decrease the number of tries.
-							if (block.track >= getFirstTrack()) {
-								tries--;
-							} else {
-								tries = 0;
-							}
-						}
-					}
-				}
+				tries = nextTrack(block, tries, dirTrack, allowDirTrack);
 			}
 		}
 		return found ? block : null;
+	}
+
+	/**
+	 * Set the sector of the block to the first sector to try on its track.
+	 * @param curTrack the track of the last block of the file
+	 */
+	private void setFirstSector(TrackSector block, int curTrack, int interleave, int maxSector) {
+		if (block.track == curTrack || !geosFormat) {
+			// If this is a non-GEOS disk or we're still on the same track of a GEOS-formatted disk then...
+			block.sector = block.sector + interleave;	// Move away an "interleave" number of sectors.
+			if (geosFormat && block.track >= 25) {
+				// Empirical GEOS optimization, get one sector backwards if over track 25.
+				block.sector--;
+			}
+		} else {
+			// For a different track of a GEOS-formatted disk, use sector skew.
+			// As written: the shift is by 1 + 4 + interleave. The distance is used, as a lower track must not give a negative sector.
+			block.sector = Math.abs(block.track - curTrack) << 1 + 4 + interleave;
+		}
+		while (block.sector >= maxSector) {
+			// If we ran off the track then correct the result.
+			block.sector = (block.sector - maxSector) + 1;	// Subtract the number of sectors on the track.
+			if (block.sector > 0 && !geosFormat) {
+				// Empirical optimization, get one sector backwards if beyond sector zero.
+				block.sector--;
+			}
+		}
+	}
+
+	/**
+	 * Look for a free sector on the track of the block, from its sector and on, around the track.
+	 * @return true when one was found, which is set in the block
+	 */
+	private boolean findFreeSector(TrackSector block, int maxSector) {
+		int curSector = block.sector;	// Remember the first sector to be checked.
+		boolean found;
+		do {
+			found = isSectorFree(block.track, block.sector);
+			if (!found) {
+				block.sector++;	// Try next sector
+			}
+			if (block.sector >= maxSector) {
+				block.sector = 0;	// Went off track, wrap around to sector 0.
+			}
+		} while (!found && block.sector != curSector);	// Continue until finding a free sector, or we are back on the curSector again.
+		return found;
+	}
+
+	/**
+	 * According to the free sector counter in BAM, the track should have free sectors, but it didn't. Try a different
+	 * track. Obviously, this disk needs to be validated.
+	 * @return the tries left
+	 */
+	private int skipFullTrack(TrackSector block, int tries, int dirTrack) {
+		feedbackStream.append("Warning: Track ").append(block.track).append(" should have at least one free sector, but didn't.");
+		if (block.track > 1 && block.track <= dirTrack) {
+			block.track = block.track - 1 ;
+		} else if (block.track < LAST_TRACK && block.track > dirTrack) {
+			block.track = block.track + 1 ;
+			if (block.track == dirTrack) {
+				block.track = block.track + 1 ;
+			}
+		} else {
+			// On the first or last track: go on from the other side of the directory, as nextTrack does
+			return nextTrack(block, tries, dirTrack, false);
+		}
+		return tries;
+	}
+
+	/**
+	 * The track is full: move away from the directory track, and to the other side of it when the disk ends.
+	 * @return the tries left
+	 */
+	private int nextTrack(TrackSector block, int tries, int dirTrack, boolean allowDirTrack) {
+		if (block.track == dirTrack && !allowDirTrack) {
+			// If we already tried the directory track then there are no more tries.
+			feedbackStream.append("Already tried dir track "+dirTrack+"\n");
+			return 0;
+		}
+		return block.track < dirTrack ? stepDown(block, tries, dirTrack) : stepUp(block, tries, dirTrack);
+	}
+
+	/**
+	 * Below the directory track: move one track downwards, and to the track above the directory track when the disk
+	 * ends.
+	 * @return the tries left
+	 */
+	private int stepDown(TrackSector block, int tries, int dirTrack) {
+		block.track --;
+		if (block.track >= 1) {
+			return tries;
+		}
+		block.track = dirTrack + 1;
+		block.sector = 0;
+		//If there are no tracks available above the directory track then there are no tries left; otherwise just decrease the number of tries.
+		return block.track <= LAST_TRACK ? tries - 1 : 0;
+	}
+
+	/**
+	 * Above the directory track: move one track upwards, and to the track below the directory track when the disk
+	 * ends.
+	 * @return the tries left
+	 */
+	private int stepUp(TrackSector block, int tries, int dirTrack) {
+		block.track++;
+		if (block.track == dirTrack) {
+			block.track++;
+		}
+		if (block.track <= LAST_TRACK) {
+			return tries;
+		}
+		block.track = dirTrack - 1;
+		block.sector = 0;
+		//If there are no tracks available below the directory track then there are no tries left; otherwise just decrease the number of tries.
+		return block.track >= getFirstTrack() ? tries - 1 : 0;
 	}
 }

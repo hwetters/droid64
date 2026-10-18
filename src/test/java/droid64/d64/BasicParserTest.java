@@ -5,9 +5,19 @@ import org.junit.Test;
 
 public class BasicParserTest {
 
-	private static final String BASICV2 = "10 PRINT\"\223\"\n" + "15 I=0\n" + "16 X=5\n" + "17 A=2*X*PI^2\n"
-			+ "18 PRINT\"A=\",A\n" + "20 POKE53280,0:POKE53281,0\n" + "30 PRINT\"HELLO WORLD!  \";\n" + "35 I=I+1\n"
-			+ "40 IFI<22THENGOTO30\n" + "100 DATA 1,2,3,4,5,6,7\n";
+	/** @formatter:off */
+	private static final String BASICV2 = 
+			"10 PRINT\"\223\"\n" +
+			"15 I=0\n" +
+			"16 X=5\n" +
+			"17 A=2*X*PI^2\n" +
+			"18 PRINT\"A=\",A\n" +
+			"20 POKE53280,0:POKE53281,0\n" +
+			"30 PRINT\"HELLO WORLD!  \";\n" +
+			"35 I=I+1\n" +
+			"40 IFI<22THENGOTO30\n" +
+			"100 DATA 1,2,3,4,5,6,7\n";
+	/** @formatter:on */
 
 	private static final byte[] PRGV2 = { 0x01, 0x08, 0x0a, 0x08, 0x0a, 0x00, (byte) 0x99, 0x22, (byte) 0x93, 0x22, 0x00,
 			0x12, 0x08, 0x0f, 0x00, 0x49, (byte) 0xb2, 0x30, 0x00, 0x1a, 0x08, 0x10, 0x00, 0x58, (byte) 0xb2, 0x35,
@@ -56,4 +66,20 @@ public class BasicParserTest {
 		Assert.assertEquals(BASICV7, basic);
 	}
 
+
+	@Test
+	public void testMachineCodeAfterBasic() {
+		// 1994 SYS2059, followed directly by machine code (LDX #$00, SEI) instead of the end of the program
+		byte[] prg = { 0x01, 0x08, 0x0b, 0x08, (byte) 0xca, 0x07, (byte) 0x9e, '2', '0', '5', '9', 0x00,
+				(byte) 0xa2, 0x00, 0x78, (byte) 0xe6, 0x01 };
+		Assert.assertEquals("1994 SYS2059\n", BasicParser.parseCbmBasicPrg(prg));
+	}
+
+	@Test
+	public void testHiddenLineText() {
+		// 1999 [0] ABC SYS3360: the C64 links the line past the first 0, and LIST stops there, showing only the line number
+		byte[] prg = { 0x01, 0x08, 0x10, 0x08, (byte) 0xcf, 0x07, 0x00, 'A', 'B', 'C', ' ', (byte) 0x9e, '3', '3', '6', '0', 0x00,
+				0x00, 0x00, (byte) 0xa9, (byte) 0x93 };
+		Assert.assertEquals("1999 \n", BasicParser.parseCbmBasicPrg(prg));
+	}
 }

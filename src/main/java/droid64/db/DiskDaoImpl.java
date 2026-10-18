@@ -10,8 +10,10 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
+import droid64.d64.CbmFile;
 import droid64.d64.DiskImageType;
 import droid64.d64.FileType;
 import droid64.d64.Utility;
@@ -26,6 +28,10 @@ public class DiskDaoImpl implements DiskDao {
 	private static final String COLUMN_NAMES = "diskId, label, filePath, fileName, updated, imagetype, errors, warnings, hostname";
 	private static final String UPDATE_COLUMN_NAMES = "label=?, filePath=?, fileName=?, updated=?, imagetype=?, errors=?, warnings=?, hostname=?";
 	private static final String AND_SPACE = "AND ";
+
+	/** What versions before 0.98 showed the left arrow ($5F) and pi ($FF) of file names as */
+	private static final char OLD_LEFT_ARROW = '\u00a4';
+	private static final char OLD_PI = '\u00bf';
 
 	@Override
 	public Stream<Disk> getAllDisks(boolean composite) throws DatabaseException {
@@ -208,37 +214,44 @@ public class DiskDaoImpl implements DiskDao {
 			stmt.setLong(idx++, DaoFactoryImpl.getMaxRows());
 		}
 		if (criteria.hasCriteria()) {
-			if (!isStringNullOrEmpty(criteria.getFileName())) {
-				stmt.setString(idx++, "%"+criteria.getFileName().toUpperCase()+"%");
-			}
-			if (!isStringNullOrEmpty(criteria.getDiskLabel())) {
-				stmt.setString(idx++, "%"+criteria.getDiskLabel().toUpperCase()+"%");
-			}
-			if (!isStringNullOrEmpty(criteria.getDiskPath())) {
-				stmt.setString(idx++, "%"+criteria.getDiskPath().toUpperCase()+"%");
-			}
-			if (!isStringNullOrEmpty(criteria.getDiskFileName())) {
-				stmt.setString(idx++, "%"+criteria.getDiskFileName().toUpperCase()+"%");
-			}
-			if (criteria.getFileSizeMin()!=null) {
-				stmt.setInt(idx++, criteria.getFileSizeMin());
-			}
-			if (criteria.getFileSizeMax()!=null) {
-				stmt.setInt(idx++, criteria.getFileSizeMax());
-			}
-			if (criteria.getFileType()!=null) {
-				stmt.setInt(idx++, criteria.getFileType().type);
-			}
-			if (!isStringNullOrEmpty(criteria.getHostName())) {
-				stmt.setString(idx++, "%"+criteria.getHostName().toUpperCase()+"%");
-			}
-			if (criteria.getImageType()!=null) {
-				stmt.setInt(idx++, criteria.getImageType().type);
-			}
+			// In the order of the conditions in the SQL
+			idx = setLikeCriterion(stmt, idx, criteria.getFileName());
+			idx = setLikeCriterion(stmt, idx, criteria.getDiskLabel());
+			idx = setLikeCriterion(stmt, idx, criteria.getDiskPath());
+			idx = setLikeCriterion(stmt, idx, criteria.getDiskFileName());
+			idx = setNumberCriterion(stmt, idx, criteria.getFileSizeMin());
+			idx = setNumberCriterion(stmt, idx, criteria.getFileSizeMax());
+			idx = setNumberCriterion(stmt, idx, Optional.ofNullable(criteria.getFileType()).map(t -> t.type).orElse(null));
+			idx = setLikeCriterion(stmt, idx, criteria.getHostName());
+			idx = setNumberCriterion(stmt, idx, Optional.ofNullable(criteria.getImageType()).map(t -> t.type).orElse(null));
 		}
 		if (DaoFactory.getLimitType() == DaoFactory.LimitType.LIMIT || DaoFactory.getLimitType() == DaoFactory.LimitType.FETCH) {
 			stmt.setLong(idx, DaoFactoryImpl.getMaxRows());
 		}
+	}
+
+	/**
+	 * Set a parameter for a LIKE condition, when there is a value, which has a condition in the SQL.
+	 * @return the index of the next parameter
+	 */
+	private int setLikeCriterion(PreparedStatement stmt, int idx, String value) throws SQLException {
+		if (isStringNullOrEmpty(value)) {
+			return idx;
+		}
+		stmt.setString(idx, "%" + value.toUpperCase() + "%");
+		return idx + 1;
+	}
+
+	/**
+	 * Set a number parameter, when there is a value, which has a condition in the SQL.
+	 * @return the index of the next parameter
+	 */
+	private static int setNumberCriterion(PreparedStatement stmt, int idx, Integer value) throws SQLException {
+		if (value == null) {
+			return idx;
+		}
+		stmt.setInt(idx, value);
+		return idx + 1;
 	}
 
 	private Disk consumeDiskComposite(ResultSet rs) throws SQLException {
@@ -285,27 +298,7 @@ public class DiskDaoImpl implements DiskDao {
 					oldDisk = consumeSaveRs(rs, oldDisk);
 				}
 				if (oldDisk != null) {
-					disk.setDiskId(oldDisk.getDiskId());
-					disk.setUpdate();
-					int longestList = disk.getDiskFiles().size() > oldDisk.getDiskFiles().size() ? disk.getDiskFiles().size() : oldDisk.getDiskFiles().size();
-					int newFileCount = disk.getDiskFiles().size();
-					int oldfileCount = oldDisk.getDiskFiles().size();
-					for (int i = 0; i < longestList; i++) {
-						if (i < newFileCount && i < oldfileCount) {
-							DiskFile newFile = disk.getDiskFiles().get(i);
-							DiskFile oldFile = oldDisk.getDiskFiles().get(i);
-							newFile.setDiskId(disk.getDiskId());
-							newFile.setFileId(oldFile.getFileId());
-							newFile.setUpdate();
-						} else if (i >= newFileCount) {
-							DiskFile oldFile = oldDisk.getDiskFiles().get(i);
-							oldFile.setDelete();
-							disk.getDiskFiles().add(oldFile);
-						} else {
-							disk.getDiskFiles().get(i).setDelete();
-							disk.getDiskFiles().get(i).setDiskId(disk.getDiskId());
-						}
-					}
+					mergeFiles(disk, oldDisk);
 				} else {
 					disk.setInsert();
 					for (DiskFile newFile : disk.getDiskFiles()) {
@@ -316,6 +309,36 @@ public class DiskDaoImpl implements DiskDao {
 			performSave(disk);
 		}  catch (SQLException e) {
 			throw new DatabaseException(e);
+		}
+	}
+
+	/**
+	 * Update the disk which is already saved: files at the same position are updated, old files left over are deleted
+	 * and new files left over are inserted.
+	 * @param disk the disk to save
+	 * @param oldDisk the disk as saved
+	 */
+	private static void mergeFiles(Disk disk, Disk oldDisk) {
+		disk.setDiskId(oldDisk.getDiskId());
+		disk.setUpdate();
+		int newFileCount = disk.getDiskFiles().size();
+		int oldfileCount = oldDisk.getDiskFiles().size();
+		int longestList = Math.max(newFileCount, oldfileCount);
+		for (int i = 0; i < longestList; i++) {
+			if (i < newFileCount && i < oldfileCount) {
+				DiskFile newFile = disk.getDiskFiles().get(i);
+				DiskFile oldFile = oldDisk.getDiskFiles().get(i);
+				newFile.setDiskId(disk.getDiskId());
+				newFile.setFileId(oldFile.getFileId());
+				newFile.setUpdate();
+			} else if (i >= newFileCount) {
+				DiskFile oldFile = oldDisk.getDiskFiles().get(i);
+				oldFile.setDelete();
+				disk.getDiskFiles().add(oldFile);
+			} else {
+				disk.getDiskFiles().get(i).setInsert();
+				disk.getDiskFiles().get(i).setDiskId(disk.getDiskId());
+			}
 		}
 	}
 
@@ -561,6 +584,65 @@ public class DiskDaoImpl implements DiskDao {
 			vo.setDiskFiles(getFiles(vo));
 		}
 		return vo;
+	}
+
+	@Override
+	public int updateOldFileNames() throws DatabaseException {
+		var changed = new ArrayList<DiskFile>();
+		final String sql = SELECT + " fileid, name, namebytes FROM diskfile WHERE name LIKE ? OR name LIKE ?";
+		try (var stmt = DaoFactoryImpl.prepareStatement(sql)) {
+			stmt.setString(1, "%" + OLD_LEFT_ARROW + "%");
+			stmt.setString(2, "%" + OLD_PI + "%");
+			try (var rs = stmt.executeQuery()) {
+				while (rs.next()) {
+					var bytes = getBytes(rs, 3);
+					var name = rs.getString(2);
+					if (bytes != null && name.equals(getOldName(bytes))) {
+						var file = new DiskFile();
+						file.setFileId(rs.getLong(1));
+						file.setName(CbmFile.getName(bytes));
+						changed.add(file);
+					}
+				}
+			}
+		} catch (SQLException e) {
+			throw new DatabaseException(e);
+		}
+		try (var stmt = DaoFactoryImpl.prepareStatement("UPDATE diskfile SET name=? WHERE fileid=?")) {
+			for (var file : changed) {
+				stmt.setString(1, file.getName());
+				stmt.setLong(2, file.getFileId());
+				stmt.addBatch();
+			}
+			if (!changed.isEmpty()) {
+				stmt.executeBatch();
+			}
+		} catch (SQLException e) {
+			throw new DatabaseException(e);
+		}
+		return changed.size();
+	}
+
+	/** @return the name of the PETSCII bytes as versions before 0.98 showed it */
+	static String getOldName(byte[] nameAsBytes) {
+		var name = CbmFile.getName(nameAsBytes);
+		var old = new StringBuilder();
+		int j = 0;
+		for (int i = 0; i < CbmFile.MAX_NAME_LENGTH && i < nameAsBytes.length; i++) {
+			int c = nameAsBytes[i] & 0xff;
+			if (c == (Utility.BLANK & 0xff)) {
+				continue;
+			}
+			if (c == 0x5f) {
+				old.append(OLD_LEFT_ARROW);
+			} else if (c == 0xff) {
+				old.append(OLD_PI);
+			} else {
+				old.append(name.charAt(j));
+			}
+			j++;
+		}
+		return old.toString();
 	}
 
 	private List<DiskFile> getFiles(Disk disk) throws SQLException, DatabaseException {

@@ -8,7 +8,7 @@ public class ByteIteratorTest {
 	@Test
 	public void test() {
 		byte[] data = {1,2,3,4,5,6,7};
-		ByteIterator iter = new ByteIterator(data);
+		var iter = new ByteIterator(data);
 		int i=0;
 		while (iter.hasNext()) {
 			i++;
@@ -18,5 +18,4 @@ public class ByteIteratorTest {
 		Assert.assertFalse(iter.hasNext());
 		Assert.assertFalse(iter.hasNextInt16());
 	}
-
 }

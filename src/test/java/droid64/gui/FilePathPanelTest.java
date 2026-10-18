@@ -12,7 +12,7 @@ public class FilePathPanelTest {
 	@Test
 	public void test() {
 		new FilePathPanel(new File("."), JFileChooser.FILES_ONLY, null);
-		FilePathPanel fpp = new FilePathPanel(new File("."), JFileChooser.FILES_ONLY, c-> {});
+		var fpp = new FilePathPanel(new File("."), JFileChooser.FILES_ONLY, c-> {});
 		fpp.setPath("/");
 		Assert.assertEquals("", "/", fpp.getPath() );
 	}

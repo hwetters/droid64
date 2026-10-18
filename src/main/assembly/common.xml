@@ -1,0 +1,66 @@
+<component xmlns="http://maven.apache.org/ASSEMBLY-COMPONENT/2.2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/ASSEMBLY-COMPONENT/2.2.0 https://maven.apache.org/xsd/assembly-component-2.2.0.xsd">
+
+    <!-- What both assemblies have: the application, its libraries, scripts and documents. See assembly.xml and dist.xml. -->
+
+    <dependencySets>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact>
+            <outputDirectory>lib</outputDirectory>
+            <unpack>false</unpack>
+            <fileMode>0755</fileMode>
+            <directoryMode>0755</directoryMode>
+        </dependencySet>
+    </dependencySets>
+ 
+    <files>
+        <file>
+            <source>${project.basedir}/README.md</source>
+            <outputDirectory/>
+            <lineEnding>lf</lineEnding>
+            <fileMode>0644</fileMode>
+            <filtered>true</filtered>
+        </file>
+        <file>
+            <source>${project.build.directory}/docs/manual.pdf</source>
+            <outputDirectory/>
+            <fileMode>0644</fileMode>
+            <filtered>false</filtered>
+        </file>
+        <file>
+            <source>${project.basedir}/LICENSE</source>
+            <outputDirectory/>
+            <lineEnding>lf</lineEnding>
+            <fileMode>0644</fileMode>
+            <filtered>false</filtered>
+        </file>
+        <file>
+            <source>${project.build.scriptSourceDirectory}/droid64.sh</source>
+            <outputDirectory/>
+            <lineEnding>lf</lineEnding>
+            <fileMode>0755</fileMode>
+            <filtered>true</filtered>
+        </file>
+        <file>
+            <source>${project.build.scriptSourceDirectory}/droid64.bat</source>
+            <outputDirectory/>
+            <lineEnding>crlf</lineEnding>
+            <fileMode>0755</fileMode>
+            <filtered>true</filtered>
+        </file>
+   </files>
+     
+    <fileSets>
+        <fileSet>
+            <directory>${project.build.directory}</directory>
+            <outputDirectory/>
+            <includes>
+                <include>*.jar</include>
+            </includes>
+            <filtered>false</filtered>
+            <fileMode>0755</fileMode>
+            <directoryMode>0755</directoryMode>
+        </fileSet>
+    </fileSets>
+
+</component>

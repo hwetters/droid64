@@ -1,22 +1,23 @@
 package droid64.gui;
 
-import javax.swing.text.BadLocationException;
-
 import org.junit.Assert;
 import org.junit.Test;
 
 public class HexTableModelTest {
 
 	@Test
-	public void test() throws BadLocationException {
+	public void test() {
 		byte[] data = "0123456789abcdefABCDEFGHIJKLMNOPQRSTUV\n\r\tÅÄÖ".getBytes();
-		HexTableModel model = new HexTableModel() {
+		var model = new HexTableModel() {
 
 			private static final long serialVersionUID = 1L;
 
 			@Override
 			public void setValue(int pos, int value) {
-			}};
+				// ignored
+			}
+		};
+
 		model.loadData(data, data.length);
 		model.getColumnCount();
 		model.getRowCount();
@@ -26,6 +27,7 @@ public class HexTableModelTest {
 		model.getColumnName(17);
 		model.getColumnName(18);
 		model.setReadOnly(false);
+
 		Assert.assertFalse(model.isReadOnly());
 		model.setValueAt(Integer.valueOf(0), 0, 0);
 		model.setValueAt("X", 0, 1);
@@ -49,5 +51,4 @@ public class HexTableModelTest {
 		model.loadData(data, data.length);
 		model.loadData(null, 1);
 	}
-
 }

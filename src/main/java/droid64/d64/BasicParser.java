@@ -1,5 +1,7 @@
 package droid64.d64;
 
+import java.util.Arrays;
+
 /**<pre style='font-family:sans-serif;'>
  * Created on 1.09.2015
  *
@@ -64,23 +66,36 @@ public class BasicParser {
 			null,       "FETCH", null,       "SWAP",   "OFF",     "FAST",   "SLOW"
 	};
 
+	/**
+	 * Hidden constructor
+	 */
 	private BasicParser() {
 		super();
 	}
 
+	/**
+	 * Parse bytes to basic listing
+	 * @param prg the bytes
+	 * @return string with the basic code
+	 */
 	public static String parseCbmBasicPrg(byte[] prg) {
 		if (prg == null || prg.length < 4) {
 			return null;
 		}
 		var buf = new StringBuilder();
-		var iter = new ByteIterator(prg);
-		iter.skip(2);	// loadaddr
-		while (iter.hasNextInt16()) {
-			int nextLine = iter.nextInt16();
-			if (nextLine == 0 || !iter.hasNextInt16()) {
-				break;
+		// Find the lines like BASIC does when it links a program after loading it, which ignores the links in the file:
+		// a line ends at the first 0 after its first byte of text. The program ends at a link with the high byte 0.
+		// Machine code often follows the last line directly, without the two zero bytes of the end of the program.
+		int pos = 2;	// after the load address
+		while (pos + 3 < prg.length && prg[pos + 1] != 0) {
+			int lineNumber = (prg[pos + 2] & 0xff) | ((prg[pos + 3] & 0xff) << 8);
+			int end = pos + 5;
+			while (end < prg.length && prg[end] != 0) {
+				end++;
 			}
-			buf.append(iter.nextInt16()).append(' ');	// line number
+			buf.append(lineNumber).append(' ');
+			// Like LIST, show the text up to the first 0. A 0 as the first byte hides the rest of the line.
+			var iter = new ByteIterator(Arrays.copyOfRange(prg, pos + 4, Math.min(end, prg.length)));
 			int quoteCount = 0;
 			while (iter.hasNext()) {
 				int op = iter.nextInt8();
@@ -90,6 +105,7 @@ public class BasicParser {
 				quoteCount = parseOp(op, buf, iter, quoteCount);
 			}
 			buf.append('\n');
+			pos = end + 1;
 		}
 		return buf.toString();
 	}
@@ -110,14 +126,16 @@ public class BasicParser {
 
 	private static void parseV7(int op, StringBuilder buf, ByteIterator iter) {
 		if (op == 0xce) {
-			int op2 = iter.nextInt8();
+			// The second byte of the token may be missing at the end of a line
+			int op2 = iter.hasNext() ? iter.nextInt8() : -1;
 			if (op2 >=0 && op2 < BASIC_V7_CE_TOKENS.length && BASIC_V7_CE_TOKENS[op2] != null) {
 				buf.append(BASIC_V7_CE_TOKENS[op2]);
 			} else {
 				buf.append("0xCE").append(Integer.toHexString(op2)).append(')');
 			}
 		} else if (op == 0xfe) {
-			int op2 = iter.nextInt8();
+			// The second byte of the token may be missing at the end of a line
+			int op2 = iter.hasNext() ? iter.nextInt8() : -1;
 			if (op2 >=0 && op2 < BASIC_V7_FE_TOKENS.length && BASIC_V7_FE_TOKENS[op2] != null) {
 				buf.append(BASIC_V7_FE_TOKENS[op2]);
 			} else {

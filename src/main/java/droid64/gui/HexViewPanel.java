@@ -7,8 +7,13 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
 import java.io.File;
@@ -57,6 +62,7 @@ public class HexViewPanel extends JPanel {
 	private final JButton modeButton = new JButton(HEX_MODE);
 	private final JTextArea asmTextArea = new JTextArea();
 	private final JPanel cards = new JPanel(new CardLayout());
+	/** The table model */
 	private final HexTableModel model = new HexTableModel() {
 
 		private static final long serialVersionUID = 1L;
@@ -72,9 +78,10 @@ public class HexViewPanel extends JPanel {
 		private final CustomCellRenderer renderer = new CustomCellRenderer();
 		@Override
 		public TableCellRenderer getCellRenderer(int row, int column) {
-			return renderer;
+			return column == getColumnCount() - 1 ? asciiRenderer : renderer;
 		}
 	};
+	private final AsciiCellRenderer asciiRenderer = new AsciiCellRenderer();
 	private final JToggleButton c64ModeButton = new JToggleButton("C64 mode");
 	private final JButton okButton = new JButton(Utility.getMessage(Resources.DROID64_HEXVIEW_CLOSE));
 	private final JButton applyButton = new JButton(Utility.getMessage(Resources.DROID64_HEXVIEW_APPLY));
@@ -94,6 +101,8 @@ public class HexViewPanel extends JPanel {
 	private int selectedSector = -1;
 
 	private int pos = 0;
+	/** The character in the ASCII column which corresponds to the selected byte */
+	private int asciiIndex = 0;
 
 	/**
 	 * Constructor for disk image block
@@ -105,7 +114,10 @@ public class HexViewPanel extends JPanel {
 	 * @throws CbmException when block could not be retrieved
 	 */
 	public HexViewPanel (String title,  MainPanel mainPanel, int track, int sector, DiskImage diskImage) throws CbmException {
-		this(title, mainPanel, "", diskImage.getBlock(track, sector), DiskImage.BLOCK_SIZE, false, track, sector, diskImage);
+		this(title, mainPanel, diskImage.getBlock(track, sector), diskImage);
+		add(createTrackSectorPanel(track, sector, diskImage), BorderLayout.NORTH);
+		model.setReadOnly(false);
+		setup(data, diskImage.getBlockSize(), "", false);
 	}
 
 	/**
@@ -118,24 +130,22 @@ public class HexViewPanel extends JPanel {
 	 * @param readLoadAddr read load address
 	 */
 	public HexViewPanel (String title, MainPanel mainPanel, final String fileName, final byte[] data, final int length, final boolean readLoadAddr) {
-		this(title, mainPanel, fileName, data, length, readLoadAddr, 0, 0, null);
+		this(title, mainPanel, data, null);
+		add(new JLabel(fileName), BorderLayout.NORTH);
+		model.setReadOnly(true);
+		setup(data, length, fileName, readLoadAddr);
 	}
 
-	private HexViewPanel (String title, MainPanel mainPanel, final String fileName, final byte[] data, final int length, final boolean readLoadAddr, int track, int sector, DiskImage diskImage) {
+	/**
+	 * The parts which are the same for a block and a file.
+	 * @param diskImage the image of the block, or null for a file
+	 */
+	private HexViewPanel (String title, MainPanel mainPanel, final byte[] data, DiskImage diskImage) {
 		this.title = title;
 		this.data = data;
 		this.mainPanel = mainPanel;
 		this.diskImage = diskImage;
-
 		setLayout(new BorderLayout());
-		if (diskImage != null) {
-			add(createTrackSectorPanel(track, sector, diskImage), BorderLayout.NORTH);
-			model.setReadOnly(false);
-		} else {
-			add(new JLabel(fileName), BorderLayout.NORTH);
-			model.setReadOnly(true);
-		}
-		setup(data, length, fileName, readLoadAddr);
 	}
 
 	public void showDialog() {
@@ -158,6 +168,7 @@ public class HexViewPanel extends JPanel {
 		table.getTableHeader().setReorderingAllowed(false);
 
 		GuiHelper.keyNavigateTable(table);
+		setupAsciiHighlight();
 
 		resizeTable(false);
 
@@ -186,6 +197,114 @@ public class HexViewPanel extends JPanel {
 		table.requestFocus();
 	}
 
+	/** Highlight the ASCII character of the selected byte, and the byte of the selected ASCII character. */
+	private void setupAsciiHighlight() {
+		table.getSelectionModel().addListSelectionListener(ev -> asciiSelectionChanged());
+		table.getColumnModel().getSelectionModel().addListSelectionListener(ev -> asciiSelectionChanged());
+		table.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent ev) {
+				int row = table.rowAtPoint(ev.getPoint());
+				if (row >= 0 && table.columnAtPoint(ev.getPoint()) == getAsciiColumn()) {
+					var rect = table.getCellRect(row, getAsciiColumn(), false);
+					asciiIndex = getAsciiCharAt(row, ev.getX() - rect.x);
+					table.repaint();
+				}
+			}
+		});
+		table.addKeyListener(new KeyAdapter() {
+			@Override
+			public void keyPressed(KeyEvent ev) {
+				int row = table.getSelectedRow();
+				if (row < 0 || table.getSelectedColumn() != getAsciiColumn() || ev.getModifiersEx() != 0) {
+					return;
+				}
+				// Move between the characters of the ASCII column, before leaving it
+				if (ev.getKeyCode() == KeyEvent.VK_LEFT && asciiIndex > 0) {
+					asciiIndex--;
+				} else if (ev.getKeyCode() == KeyEvent.VK_RIGHT && asciiIndex < getRowByteCount(row) - 1) {
+					asciiIndex++;
+				} else {
+					return;
+				}
+				ev.consume();
+				table.repaint();
+			}
+
+			@Override
+			public void keyTyped(KeyEvent ev) {
+				int row = table.getSelectedRow();
+				if (row >= 0 && table.getSelectedColumn() == getAsciiColumn() && !model.isReadOnly() && typeAsciiChar(row, ev.getKeyChar())) {
+					ev.consume();
+				}
+			}
+		});
+	}
+
+	/**
+	 * A character typed in the ASCII column replaces the selected byte, with the character as it is shown there, and
+	 * the next character is selected, on the next row after the last one. In C64 mode it is PETSCII, as typed on the
+	 * C64 keyboard: a shifted letter is the graphic character of the key.
+	 * @return true when the character could be typed
+	 */
+	private boolean typeAsciiChar(int row, char c) {
+		int value = model.isPetscii() ? Utility.getPetsciiOfTyped(c) : c;
+		if (value < 0x20 || value > 0x7e && !model.isPetscii()) {
+			return false;
+		}
+		model.setByte(row * (getAsciiColumn() - 1) + asciiIndex, value);
+		applyButton.setEnabled(true);
+		if (asciiIndex < getRowByteCount(row) - 1) {
+			asciiIndex++;
+		} else if (row + 1 < table.getRowCount()) {
+			asciiIndex = 0;
+			table.changeSelection(row + 1, getAsciiColumn(), false, false);
+		}
+		table.repaint();
+		return true;
+	}
+
+	private void asciiSelectionChanged() {
+		int col = table.getSelectedColumn();
+		if (col > 0 && col < getAsciiColumn()) {
+			asciiIndex = col - 1;
+		}
+		int row = table.getSelectedRow();
+		if (row >= 0) {
+			asciiIndex = Math.max(0, Math.min(asciiIndex, getRowByteCount(row) - 1));
+		}
+		// The partner cell can be far from the changed selection, so repaint everything
+		table.repaint();
+	}
+
+	private int getAsciiColumn() {
+		return model.getColumnCount() - 1;
+	}
+
+	/** @return the number of bytes shown on the row */
+	private int getRowByteCount(int row) {
+		int count = 0;
+		while (count < getAsciiColumn() - 1 && model.getByteAt(row, count + 1) != null) {
+			count++;
+		}
+		return count;
+	}
+
+	/** @return index of the character at x pixels into the ASCII cell of the row */
+	private int getAsciiCharAt(int row, int x) {
+		var text = model.getValueAt(row, getAsciiColumn());
+		var fm = table.getFontMetrics(table.getFont());
+		int left = asciiRenderer.getInsets().left;
+		int last = getRowByteCount(row) - 1;
+		for (int i = 0; i < last; i++) {
+			left += fm.charWidth(text.charAt(i));
+			if (x < left) {
+				return i;
+			}
+		}
+		return Math.max(last, 0);
+	}
+
 	private void tableSelectionAction(DiskImage diskImage) {
 		try {
 			selectedTrack = -1;
@@ -196,14 +315,12 @@ public class HexViewPanel extends JPanel {
 
 			int r = table.getSelectedRow();
 			int c = table.getSelectedColumn();
-			if (r < diskImage.getFirstTrack() || c >= table.getColumnCount() - 1) {
+			// Only the hex columns, between the address and the text
+			if (r < 0 || c < 1 || c >= table.getColumnCount() - 1) {
 				return;
 			}
 
 			int t = Integer.valueOf((String) table.getValueAt(r, c), 16);
-			if (t < diskImage.getFirstTrack() || t > diskImage.getTrackCount()) {
-				return;
-			}
 			if (++c >= table.getColumnCount() - 1) {
 				c = 1;
 				if (++r >= table.getRowCount()) {
@@ -211,16 +328,15 @@ public class HexViewPanel extends JPanel {
 				}
 			}
 			int s = Integer.valueOf((String) table.getValueAt(r, c), 16);
-			if (s < 0 || s > diskImage.getMaxSectors(t)) {
-				return;
-			}
+			// The image knows its tracks and sectors, also where sectors are not numbered from 0
+			diskImage.verifyTrackSector(t, s);
 			selectedTrack = t;
 			selectedSector = s;
 			goBlockButton.setText(t + ":" + s);
 			goBlockButton.setEnabled(true);
 
-		} catch (NumberFormatException ex) {
-			// ignored
+		} catch (NumberFormatException | CbmException ex) {
+			// Not a track and sector
 		}
 	}
 
@@ -253,9 +369,9 @@ public class HexViewPanel extends JPanel {
 		upButton.setMargin(new Insets(0,4,0,4));
 
 		downButton.addActionListener(ev ->
-			loadBlock(diskImage.getSector(diskImage.getSectorOffset((int)trkField.getValue(), (int) secField.getValue()) - 256), diskImage));
+			loadBlock(diskImage.getSector(diskImage.getSectorOffset((int)trkField.getValue(), (int) secField.getValue()) - diskImage.getBlockSize()), diskImage));
 		upButton.addActionListener(ev ->
-			loadBlock(diskImage.getSector(diskImage.getSectorOffset((int)trkField.getValue(), (int) secField.getValue()) + 256), diskImage));
+			loadBlock(diskImage.getSector(diskImage.getSectorOffset((int)trkField.getValue(), (int) secField.getValue()) + diskImage.getBlockSize()), diskImage));
 
 		var upDownPanel = new JPanel(new GridLayout(1, 2));
 		upDownPanel.add(downButton);
@@ -299,7 +415,7 @@ public class HexViewPanel extends JPanel {
 			model.loadData(data, data.length);
 			pos = diskImage.getSectorOffset(track, sector);
 			offset.setText(getOffset(track, sector, diskImage));
-			String code = ProgramParser.parse(data, DiskImage.BLOCK_SIZE, false);
+			String code = ProgramParser.parse(data, diskImage.getBlockSize(), false);
 			asmTextArea.setText(code);
 			asmTextArea.setCaretPosition(0);
 			table.changeSelection(0, 1, false, false);
@@ -347,6 +463,10 @@ public class HexViewPanel extends JPanel {
 		if (isHexMode()) {
 			c64Modes[0] = useCbmFont;
 			table.setFont(getTableFont(useCbmFont));
+			// The text column shows, and is typed in, PETSCII in C64 mode
+			model.setPetscii(useCbmFont);
+			table.getColumnModel().getColumn(getAsciiColumn()).setHeaderValue(useCbmFont ? "PETSCII" : model.getColumnName(getAsciiColumn()));
+			table.getTableHeader().repaint();
 			resizeTable(useCbmFont);
 		} else {
 			c64Modes[1] = useCbmFont;
@@ -499,24 +619,7 @@ public class HexViewPanel extends JPanel {
 	}
 
 	/** Class to handle colors of the table cells */
-	private static class CustomCellRenderer extends DefaultTableCellRenderer {
-
-		private enum HexColor {
-			ADDR_SELECTED(Color.BLACK, new Color(100, 100, 100)),
-			ASCII_SELECTED(Color.BLACK, new Color(100, 100, 100)),
-			HEX_SELECTED(Color.BLACK, new Color(232, 232, 232)),
-			ADDR(Color.BLACK, new Color(200, 200, 200)),
-			ASCII(Color.BLACK, new Color(200, 200, 200)),
-			HEX(new Color(0, 0, 80), Color.WHITE);
-
-			public final Color fg;
-			public final Color bg;
-
-			private HexColor(Color fg, Color bg) {
-				this.fg = fg;
-				this.bg = bg;
-			}
-		}
+	private class CustomCellRenderer extends DefaultTableCellRenderer {
 
 		private static final long serialVersionUID = 1L;
 		@Override
@@ -526,6 +629,12 @@ public class HexViewPanel extends JPanel {
 				((JLabel)rendererComp).putClientProperty("html.disable", Boolean.TRUE);
 			}
 			setColor(rendererComp, column, isSelected, table);
+			// The byte of the selected ASCII character
+			// The whole row counts as selected, so compare with the selected cell
+			if (column == asciiIndex + 1 && row == table.getSelectedRow() && table.getSelectedColumn() == getAsciiColumn()) {
+				rendererComp.setForeground(HexColor.PARTNER.fg);
+				rendererComp.setBackground(HexColor.PARTNER.bg);
+			}
 			return rendererComp;
 		}
 
@@ -540,6 +649,63 @@ public class HexViewPanel extends JPanel {
 				comp.setForeground(isSelected ? HexColor.HEX_SELECTED.fg : HexColor.HEX.fg);
 				comp.setBackground(isSelected ? HexColor.HEX_SELECTED.bg : HexColor.HEX.bg);
 			}
+		}
+	}
+
+	/** Renders the ASCII column, with the character of the selected byte highlighted */
+	private class AsciiCellRenderer extends CustomCellRenderer {
+
+		private static final long serialVersionUID = 1L;
+		/** Index of the highlighted character, or -1 for none */
+		private int highlight = -1;
+		private Color highlightColor;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+			var comp = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+			highlight = -1;
+			if (row == table.getSelectedRow() && table.getSelectedColumn() > 0) {
+				highlight = asciiIndex;
+				// The selected character itself, or the character of the selected byte
+				highlightColor = table.getSelectedColumn() == column ? HexColor.HEX_SELECTED.bg : HexColor.PARTNER.bg;
+			}
+			return comp;
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			var text = getText();
+			if (highlight < 0 || text == null || highlight >= text.length()) {
+				super.paintComponent(g);
+				return;
+			}
+			g.setColor(getBackground());
+			g.fillRect(0, 0, getWidth(), getHeight());
+			var fm = g.getFontMetrics(getFont());
+			int x = getInsets().left + fm.stringWidth(text.substring(0, highlight));
+			g.setColor(highlightColor);
+			g.fillRect(x, 0, fm.charWidth(text.charAt(highlight)), getHeight());
+			// Paint the text without the background, which would hide the highlight
+			ui.paint(g, this);
+		}
+	}
+
+	private enum HexColor {
+		ADDR_SELECTED(Color.BLACK, new Color(100, 100, 100)),
+		ASCII_SELECTED(Color.BLACK, new Color(100, 100, 100)),
+		HEX_SELECTED(Color.BLACK, new Color(232, 232, 232)),
+		ADDR(Color.BLACK, new Color(200, 200, 200)),
+		ASCII(Color.BLACK, new Color(200, 200, 200)),
+		HEX(new Color(0, 0, 80), Color.WHITE),
+		/** The byte or character which corresponds to the selection */
+		PARTNER(Color.BLACK, new Color(255, 214, 102));
+
+		public final Color fg;
+		public final Color bg;
+
+		private HexColor(Color fg, Color bg) {
+			this.fg = fg;
+			this.bg = bg;
 		}
 	}
 }

@@ -22,7 +22,7 @@ public enum ActionButton {
 	PLUGIN_2_BUTTON(        15, "",                                     '2', true),
 	SEARCH_BUTTON(          16, Resources.DROID64_BUTTON_SEARCH,        's', false),
 	NEW_DISK_BUTTON(        17, Resources.DROID64_BUTTON_NEWDISK,       'n', false),
-	RENAME_DISK_BUTTON(     18, Resources.DROID64_BUTTON_RENAME,        'r', false),
+	RENAME_DISK_BUTTON(     18, Resources.DROID64_BUTTON_RENAMEDISK,    'a', false),
 	SORT_FILES_BUTTON(      19, Resources.DROID64_BUTTON_SORT,          'S', false),
 	RENAME_FILE_BUTTON(     20, Resources.DROID64_BUTTON_RENAME,        'r', false),
 	DELETE_FILE_BUTTON(     21, Resources.DROID64_BUTTON_DELETE,        'd', false),

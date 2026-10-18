@@ -86,7 +86,8 @@ public class D64Constants {
 	protected static final int C128_SS_DIR_TRACK = 1;
 	protected static final int C64_SS_DIR_TRACK = 3;
 	protected static final int[] C128_SS_DIR_SECTORS = { 10, 15, 20, 4, 9, 14, 19, 3 };
-	protected static final int[] C64_SS_DIR_SECTORS = { 1, 2, 3, 4, 5, 6 ,7 };
+	/** The first two allocation units, of four blocks each */
+	protected static final int[] C64_SS_DIR_SECTORS = { 0, 1, 2, 3, 4, 5, 6, 7 };
 
 	private D64Constants() {
 		// unused

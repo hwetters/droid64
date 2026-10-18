@@ -1,0 +1,276 @@
+/* droiD64 web services - Commodore 64 theme */
+
+@font-face {
+	font-family: "Commodore 64";
+	src: url("../fonts/droiD64_cbm.ttf") format("truetype");
+	font-display: swap;
+}
+
+:root {
+	/* The C64 palette, with the text colours lightened a little for readability */
+	--c64-blue: #40318d;
+	--c64-light-blue: #7869c4;
+	--c64-text: #b3a8ff;
+	--c64-white: #ffffff;
+	--c64-cyan: #67b6bd;
+	--c64-yellow: #d5df7c;
+	--c64-light-red: #b86962;
+	--c64-dark-blue: #2e2366;
+	/* The Commodore font has PETSCII graphics in place of lower case letters, as on a real C64,
+	   so it is only used for upper case text. Everything else uses a plain monospace font. */
+	--c64-font: "Commodore 64", "Courier New", monospace;
+	--text-font: ui-monospace, "DejaVu Sans Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+	--pixel: 4px;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--c64-light-blue);
+}
+
+body {
+	margin: 0;
+	padding: clamp(16px, 5vw, 64px);
+	background: var(--c64-light-blue);
+	color: var(--c64-text);
+	font-family: var(--text-font);
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+/* Text in the Commodore font, always upper case */
+.c64, header, .method, summary, button, th {
+	font-family: var(--c64-font);
+	text-transform: uppercase;
+}
+
+.screen {
+	max-width: 1000px;
+	margin: 0 auto;
+	padding: clamp(16px, 4vw, 40px);
+	background: var(--c64-blue);
+	overflow-wrap: anywhere;
+}
+
+header {
+	text-align: center;
+	margin-bottom: 1.5em;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+	color: var(--c64-white);
+	margin: 0;
+}
+
+h1 {
+	font-size: clamp(14px, 2.6vw, 22px);
+	letter-spacing: 0.05em;
+}
+
+.subtitle {
+	margin: 0.75em 0 0;
+}
+
+.ready {
+	margin: 1.5em 0 0;
+	text-align: left;
+}
+
+.cursor {
+	display: inline-block;
+	width: 0.65em;
+	height: 1em;
+	vertical-align: text-bottom;
+	background: var(--c64-text);
+	animation: blink 1.2s steps(1) infinite;
+}
+
+@keyframes blink {
+	50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cursor { animation: none; }
+}
+
+p {
+	margin: 0.75em 0;
+}
+
+a {
+	color: var(--c64-cyan);
+}
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+	outline: 2px solid var(--c64-yellow);
+	outline-offset: 2px;
+}
+
+code, pre {
+	font-family: var(--text-font);
+}
+
+code {
+	color: var(--c64-white);
+}
+
+pre {
+	margin: 0.75em 0;
+	padding: 0.75em 1em;
+	background: var(--c64-dark-blue);
+	color: var(--c64-white);
+	white-space: pre-wrap;
+	overflow-x: auto;
+}
+
+section.service {
+	margin: 2em 0;
+	padding-top: 1.5em;
+	border-top: var(--pixel) dashed var(--c64-light-blue);
+}
+
+.service h2 {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1em;
+	align-items: baseline;
+}
+
+.method {
+	color: var(--c64-yellow);
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+	margin: 0.75em 0;
+}
+
+th, td {
+	text-align: left;
+	vertical-align: top;
+	padding: 0.25em 1em 0.25em 0;
+}
+
+th {
+	color: var(--c64-white);
+	font-weight: normal;
+	border-bottom: 2px solid var(--c64-light-blue);
+}
+
+td:first-child {
+	white-space: nowrap;
+	overflow-wrap: normal;
+	color: var(--c64-cyan);
+}
+
+.optional {
+	color: var(--c64-light-blue);
+}
+
+details {
+	margin: 1em 0 0;
+}
+
+summary {
+	cursor: pointer;
+	color: var(--c64-yellow);
+}
+
+form {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 0.5em 1em;
+	align-items: center;
+	margin: 1em 0;
+}
+
+label {
+	color: var(--c64-white);
+}
+
+input, select, button {
+	font-family: var(--text-font);
+	font-size: 16px;
+	min-width: 0;
+	color: var(--c64-white);
+	background: var(--c64-dark-blue);
+	border: 2px solid var(--c64-light-blue);
+	border-radius: 0;
+	padding: 0.4em 0.6em;
+}
+
+input[type="file"] {
+	padding: 0.3em;
+}
+
+input[type="file"]::file-selector-button {
+	font-family: var(--text-font);
+	color: var(--c64-blue);
+	background: var(--c64-text);
+	border: 0;
+	padding: 0.3em 0.6em;
+	margin-right: 0.75em;
+	cursor: pointer;
+}
+
+button {
+	font-family: var(--c64-font);
+	grid-column: 2;
+	justify-self: start;
+	color: var(--c64-blue);
+	background: var(--c64-text);
+	border-color: var(--c64-text);
+	cursor: pointer;
+}
+
+button:hover {
+	background: var(--c64-white);
+}
+
+button:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.result {
+	min-height: 1.5em;
+}
+
+.result .error {
+	color: var(--c64-light-red);
+}
+
+.result .status {
+	font-family: var(--c64-font);
+	text-transform: uppercase;
+}
+
+.result .ok {
+	color: var(--c64-yellow);
+}
+
+footer {
+	margin-top: 2em;
+	padding-top: 1em;
+	border-top: var(--pixel) dashed var(--c64-light-blue);
+}
+
+@media (max-width: 600px) {
+	body {
+		font-size: 14px;
+	}
+	form {
+		grid-template-columns: 1fr;
+	}
+	button {
+		grid-column: 1;
+	}
+	td:first-child {
+		overflow-wrap: normal;
+	}
+}

@@ -4,7 +4,7 @@
     <timestamp>2020-07-20T20:53:45.449+02:00</timestamp>
     <Bookmark>
         <name>Linux folder</name>
-        <path>/home/henke</path>
+        <path>/home/johndoe</path>
         <created>2020-07-10T08:31:53.476+02:00</created>
         <bookmarkType>FOLDER</bookmarkType>
         <Bookmark>
@@ -25,12 +25,12 @@
         </Bookmark>
         <Bookmark>
                 <name>Test12</name>
-                <path>/home/henke</path>
+                <path>/home/johndoe</path>
                 <created>2020-07-10T08:31:53.477+02:00</created>
                 <bookmarkType>FOLDER</bookmarkType>
                 <Bookmark>
                         <name>$HOME</name>
-                        <path>/home/henke</path>
+                        <path>/home/johndoe</path>
                         <created>2020-07-10T08:31:53.477+02:00</created>
                         <bookmarkType>DIRECTORY</bookmarkType>
                         <selectedNo>0</selectedNo>
@@ -48,8 +48,8 @@
                 <pluginNo>-1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>C64 warez</name>
-                <path>/warez/smb/c64</path>
+                <name>C64 programs</name>
+                <path>/home/johndoe/c64</path>
                 <created>2020-07-10T08:31:53.477+02:00</created>
                 <bookmarkType>DIRECTORY</bookmarkType>
                 <selectedNo>0</selectedNo>
@@ -60,52 +60,52 @@
     </Bookmark>
     <Bookmark>
         <name>Demo folder</name>
-        <path>/ds/5.prg/c64/demo</path>
+        <path>/home/johndoe/c64/demo</path>
         <created>2020-07-10T22:50:59.404+02:00</created>
         <bookmarkType>FOLDER</bookmarkType>
             <Bookmark>
                 <name>Demo dir</name>
-                <path>/ds/5.prg/c64/demo</path>
+                <path>/home/johndoe/c64/demo</path>
                 <created>2020-07-10T22:53:19.935+02:00</created>
                 <bookmarkType>DIRECTORY</bookmarkType>
                 <selectedNo>0</selectedNo>
                 <pluginNo>-1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>Delta Music</name>
-                <path>/warez/smb/c64/demo/Delta_Music.zip/Delta_Music.t64</path>
+                <name>Demo 1</name>
+                <path>/home/johndoe/c64/demo/demo1.zip/demo1.t64</path>
                 <created>2020-07-10T23:00:23.559+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>-1</selectedNo>
                 <pluginNo>1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>Fossil Space Beer</name>
-                <path>/ds/5.prg/c64/demo/fossil-space_beer.d64</path>
+                <name>Demo 2</name>
+                <path>/home/johndoe/c64/demo/demo2.d64</path>
                 <created>2020-07-13T17:27:50.726+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>0</selectedNo>
                 <pluginNo>1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>Hubbard 1</name>
-                <path>/warez/smb/c64/demo/hubbard_1.d64.gz</path>
+                <name>Demo 3</name>
+                <path>/home/johndoe/c64/demo/demo3.d64.gz</path>
                 <created>2020-07-12T18:38:52.420+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>0</selectedNo>
                 <pluginNo>1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>Goatbeard ONEWAY</name>
-                <path>/warez/smb/c64/demo/goatbeard_ONEWAY.t64</path>
+                <name>Demo 4</name>
+                <path>/home/johndoe/c64/demo/demo4.t64</path>
                 <created>2020-07-13T17:30:23.753+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>0</selectedNo>
                 <pluginNo>1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>Risen from oblivion</name>
-                <path>/warez/smb/c64/c128/rfovdc2.d64</path>
+                <name>C128 demo</name>
+                <path>/home/johndoe/c64/c128/demo5.d64</path>
                 <created>2020-07-10T22:59:34.694+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>0</selectedNo>
@@ -117,8 +117,8 @@
                 <created>2020-07-18T22:55:59.705+02:00</created>
                 <bookmarkType>FOLDER</bookmarkType>
                     <Bookmark>
-                        <name>Tubular bells</name>
-                        <path>/warez/smb/c64/demo/Tubularbells.d64</path>
+                        <name>Demo 6</name>
+                        <path>/home/johndoe/c64/demo/demo6.d64</path>
                         <created>2020-07-12T18:38:21.879+02:00</created>
                         <bookmarkType>DISKIMAGE</bookmarkType>
                         <selectedNo>0</selectedNo>
@@ -132,28 +132,28 @@
     </Bookmark>
     <Bookmark>
         <name>Game folder</name>
-        <path>/ds/5.prg/c64/games</path>
+        <path>/home/johndoe/c64/games</path>
         <created>2020-07-10T22:50:59.404+02:00</created>
         <bookmarkType>FOLDER</bookmarkType>
             <Bookmark>
-                <name>1942</name>
-                <path>/home/henke/1942.D64</path>
+                <name>Game 1</name>
+                <path>/home/johndoe/c64/games/game1.d64</path>
                 <created>2020-07-10T08:31:53.477+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>0</selectedNo>
                 <pluginNo>1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>Firepower</name>
-                <path>/warez/smb/c64/games/Firepower-XPB-18Aug89.d64.gz</path>
+                <name>Game 2</name>
+                <path>/home/johndoe/c64/games/game2.d64.gz</path>
                 <created>2020-07-15T11:38:10.789+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>0</selectedNo>
                 <pluginNo>1</pluginNo>
             </Bookmark>
             <Bookmark>
-                <name>Uridium</name>
-                <path>/warez/smb/c64/games/u/uridium.t64.gz</path>
+                <name>Game 3</name>
+                <path>/home/johndoe/c64/games/g/game3.t64.gz</path>
                 <created>2020-07-13T22:20:02.727+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>0</selectedNo>
@@ -171,8 +171,8 @@
         <pluginNo>-1</pluginNo>
     </Bookmark>
     <Bookmark>
-        <name>juggler.d64.gz</name>
-        <path>/warez/smb/c64/cpm/juggler.d64.gz</path>
+        <name>cpm1.d64.gz</name>
+        <path>/home/johndoe/c64/cpm/cpm1.d64.gz</path>
         <created>2020-07-15T13:31:13.550+02:00</created>
         <bookmarkType>DISKIMAGE</bookmarkType>
         <selectedNo>-1</selectedNo>
@@ -184,8 +184,8 @@
         <created>2020-07-13T12:41:50.952+02:00</created>
         <bookmarkType>FOLDER</bookmarkType>
             <Bookmark>
-                <name>juggler</name>
-                <path>/warez/smb/c64/cpm/juggler.d64.gz</path>
+                <name>CP/M 1</name>
+                <path>/home/johndoe/c64/cpm/cpm1.d64.gz</path>
                 <created>2020-07-15T13:31:13.550+02:00</created>
                 <bookmarkType>DISKIMAGE</bookmarkType>
                 <selectedNo>-1</selectedNo>

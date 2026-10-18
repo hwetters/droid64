@@ -3,6 +3,7 @@ package droid64.d64;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**<pre style='font-family:sans-serif;'>
  * Created on 2015-Oct-15
@@ -42,6 +43,8 @@ public class CpmFile extends CbmFile implements Serializable {
 
 	private String cpmName;
 	private String cpmNameExt;
+	/** The positions in the image of the directory entries of the file, as it was read */
+	private List<Integer> dirEntryPositions = new ArrayList<>();	//NOSONAR
 
 	public CpmFile() {
 		// needed to match CbmFile
@@ -56,6 +59,7 @@ public class CpmFile extends CbmFile implements Serializable {
 		this.lastExtNum = that.lastExtNum;
 		this.cpmName = that.cpmName;
 		this.cpmNameExt = that.cpmNameExt;
+		this.dirEntryPositions = new ArrayList<>(that.dirEntryPositions);
 		if (that.allocList != null) {
 			this.allocList = new ArrayList<>(that.allocList);
 		}
@@ -68,6 +72,16 @@ public class CpmFile extends CbmFile implements Serializable {
 		allocList.add(unit);
 	}
 
+	/** @param pos the position in the image of a directory entry of the file */
+	public void addDirEntryPosition(int pos) {
+		dirEntryPositions.add(pos);
+	}
+
+	/** @return the positions in the image of the directory entries of the file, as it was read */
+	public List<Integer> getDirEntryPositions() {
+		return dirEntryPositions;
+	}
+
 	public List<Integer> getAllocList() {
 		if (allocList == null) {
 			allocList = new ArrayList<>();
@@ -75,11 +89,12 @@ public class CpmFile extends CbmFile implements Serializable {
 		return allocList;
 	}
 
+	/** @return the name and the extension, like HELLO.TXT, or only the name, without a dot, when it has no extension */
 	public String getCpmNameAndExt() {
-		if (cpmNameExt==null || cpmNameExt.isEmpty()) {
-			return cpmName != null ? cpmName.trim().toLowerCase() : super.getName();
+		if (cpmNameExt == null || cpmNameExt.trim().isEmpty()) {
+			return Optional.ofNullable(cpmName).map(String::trim).orElse(super.getName());
 		} else {
-			return cpmName != null ? cpmName.trim().toLowerCase() + '.' + cpmNameExt.trim().toLowerCase() : super.getName();
+			return cpmName != null ? cpmName.trim() + '.' + cpmNameExt.trim() : super.getName();
 		}
 	}
 

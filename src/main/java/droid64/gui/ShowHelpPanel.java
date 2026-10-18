@@ -2,7 +2,6 @@ package droid64.gui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.text.MessageFormat;
 
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
@@ -77,16 +76,42 @@ public class ShowHelpPanel extends JPanel {
 		JOptionPane.showMessageDialog(parent, this, DroiD64.PROGNAME + " - About", JOptionPane.PLAIN_MESSAGE);
 	}
 
+	/** @return the about page, with the Java runtime, the operating system, and the heap as it is now */
 	protected static String getAbout() {
 		if (about == null) {
-			var str = Utility.getResource("resources/about.html");
-			about = MessageFormat.format(str,
-					System.getProperty("java.vendor"),
-					System.getProperty("java.version"),
-					System.getProperty("os.name"),
-					System.getProperty("os.version"),
-					System.getProperty("os.arch"));
+			about = Utility.getResource("resources/about.html");
 		}
-		return about;
+		var runtime = Runtime.getRuntime();
+		String[] values = {
+				System.getProperty("java.vendor"),
+				System.getProperty("java.version"),
+				System.getProperty("os.name"),
+				System.getProperty("os.version"),
+				System.getProperty("os.arch"),
+				formatBytes(runtime.maxMemory()),
+				formatBytes(Utility.getAvailableHeap()),
+				getHeapHint(runtime.maxMemory()) };
+		// Not MessageFormat, which would take the quotes and braces of the HTML page, like those of its style sheet
+		var page = about;
+		for (int i = 0; i < values.length; i++) {
+			page = page.replace("{" + i + "}", values[i]);
+		}
+		return page;
+	}
+
+	/** Below this largest heap, the about page says how to start with a larger one */
+	static final long SMALL_HEAP = 2L << 30;
+
+	/** @return how to start with a larger heap, when the largest heap is small, otherwise nothing */
+	static String getHeapHint(long maxHeap) {
+		return maxHeap < SMALL_HEAP ? " Set DROID64_HEAP, like 4g, for droid64.sh or droid64.bat, or start Java with -Xmx, for a larger heap." : "";
+	}
+
+	/** @return the bytes in MB, or in GB with one decimal from 1 GB, like 512 MB or 64.0 GB */
+	static String formatBytes(long bytes) {
+		if (bytes >= 1L << 30) {
+			return String.format(java.util.Locale.ROOT, "%.1f GB", bytes / (double) (1L << 30));
+		}
+		return (bytes >> 20) + " MB";
 	}
 }

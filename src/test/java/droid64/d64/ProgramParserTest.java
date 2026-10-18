@@ -9,7 +9,7 @@ public class ProgramParserTest {
 
 	@Test
 	public void test() throws Exception {
-		ByteArrayOutputStream buf = new ByteArrayOutputStream(600);
+		var buf = new ByteArrayOutputStream(600);
 		buf.write(0x00);
 		buf.write(0x10);
 		for (int i=0; i<256; i++) {
@@ -24,11 +24,6 @@ public class ProgramParserTest {
 		String asm = ProgramParser.parse(bytes, bytes.length, true);
 		Assert.assertNotNull("Parsed program ", asm);
 		Assert.assertFalse("Parsed program ", asm.isEmpty());
-
-
 		ProgramParser.parse(new byte[2], 2, true);
-
-
 	}
-
 }

@@ -3,6 +3,7 @@ package droid64.d64;
 import java.io.File;
 import java.io.Serializable;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -117,12 +118,7 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 		this.relTrack = that.relTrack;
 		this.relSector = that.relSector;
 		this.recordLength = that.recordLength;
-		this.geos[0] = that.geos[0];
-		this.geos[1] = that.geos[1];
-		this.geos[2] = that.geos[2];
-		this.geos[3] = that.geos[3];
-		this.geos[4] = that.geos[4];
-		this.geos[5] = that.geos[5];
+		System.arraycopy(that.geos, 0, this.geos, 0, geos.length);
 		this.sizeInBytes = that.sizeInBytes;
 		this.sizeInBlocks = that.sizeInBlocks;
 		this.dirTrack = that.dirTrack;
@@ -162,15 +158,8 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 		fileClosed = (data[position + 0x02] & 0x80) != 0;
 		track = data[position + 0x03] & 0xff;
 		sector = data[position + 0x04] & 0xff;
-		var buf = new StringBuilder();
-		for (int i = 0; i < MAX_NAME_LENGTH; i++) {
-			int c = data[position + 0x05 + i] & 0xff;
-			nameAsBytes[i] = (byte) (c & 0xff);
-			if (c != (Utility.BLANK & 0xff)) {
-				buf.append((char) (Utility.PETSCII_TABLE[c]));
-			}
-		}
-		name = buf.toString();
+		System.arraycopy(data, position + 0x05, nameAsBytes, 0, MAX_NAME_LENGTH);
+		name = getName(nameAsBytes);
 		relTrack = data[position + 0x15] & 0xff;
 		relSector = data[position + 0x16] & 0xff;
 		recordLength = data[position + 0x17] & 0xff;
@@ -212,7 +201,8 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 		} else if (name.endsWith(".rel")) {
 			return FileType.REL;
 		} else {
-			return FileType.PRG;
+			// A PC64 file, like .s00 for a SEQ file
+			return Optional.ofNullable(P00.getFileType(name)).orElse(FileType.PRG);
 		}
 	}
 
@@ -226,30 +216,30 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 	}
 
 	public String asDirString() {
-		return String.format("%-5s%-18s %s%-3s%s", sizeInBlocks, "\"" + name + "\"", fileClosed ? Utility.SPACE : "*",
-				fileType.name(), fileLocked ? "<" : Utility.SPACE);
+		return String.format("%-5s%-18s%s%-3s%s", sizeInBlocks, '"' + name + '"', fileClosed ? Utility.SPACE : "*",
+			fileType.name(), fileLocked ? "<" : Utility.SPACE);
 	}
 
-	protected void toString(StringBuilder builder) {
+	public void toString(StringBuilder builder) {
 		builder.append(" dirSector=").append(dirSector)
-		.append(" dirTrack=").append(dirTrack)
-		.append(" fileClosed=").append(fileClosed)
-		.append(" fileLocked=").append(fileLocked)
-		.append(" fileScratched=").append(fileScratched)
-		.append(" fileType=").append(fileType)
-		.append(" geos=").append(Arrays.toString(geos))
-		.append(" loadAddr=").append(loadAddr)
-		.append(" lsu=").append(lsu)
-		.append(" name=").append(name)
-		.append(" nameAsBytes=").append(Utility.hexDumpData(nameAsBytes))
-		.append(" offSet=").append(offSet)
-		.append(" relSector=").append(relSector)
-		.append(" relTrack=").append(relTrack)
-		.append(" recordLength=").append(recordLength)
-		.append(" sector=").append(sector)
-		.append(" sizeInBlocks=").append(sizeInBlocks)
-		.append(" sizeInBytes=").append(sizeInBytes)
-		.append(" track=").append(track);
+			.append(" dirTrack=").append(dirTrack)
+			.append(" fileClosed=").append(fileClosed)
+			.append(" fileLocked=").append(fileLocked)
+			.append(" fileScratched=").append(fileScratched)
+			.append(" fileType=").append(fileType)
+			.append(" geos=").append(Arrays.toString(geos))
+			.append(" loadAddr=").append(loadAddr)
+			.append(" lsu=").append(lsu)
+			.append(" name=").append(name)
+			.append(" nameAsBytes=").append(Utility.hexDumpData(nameAsBytes))
+			.append(" offSet=").append(offSet)
+			.append(" relSector=").append(relSector)
+			.append(" relTrack=").append(relTrack)
+			.append(" recordLength=").append(recordLength)
+			.append(" sector=").append(sector)
+			.append(" sizeInBlocks=").append(sizeInBlocks)
+			.append(" sizeInBytes=").append(sizeInBytes)
+			.append(" track=").append(track);
 	}
 
 	/**
@@ -290,12 +280,27 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 	}
 
 	/**
+	 * @param nameAsBytes the PETSCII bytes of a name in a directory entry, padded with shifted spaces
+	 * @return the name, with the characters which show the PETSCII in the C64 font, and without the padding
+	 */
+	public static String getName(byte[] nameAsBytes) {
+		var buf = new StringBuilder();
+		for (int i = 0; i < MAX_NAME_LENGTH && i < nameAsBytes.length; i++) {
+			int c = nameAsBytes[i] & 0xff;
+			if (c != (Utility.BLANK & 0xff)) {
+				buf.append((char) (Utility.PETSCII_TABLE[c]));
+			}
+		}
+		return buf.toString();
+	}
+
+	/**
 	 * @return name
 	 */
 	public String getName() {
 		return name;
 	}
-
+	
 	/**
 	 * @return name
 	 */
@@ -530,8 +535,13 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 		this.loadAddr = loadAddr;
 	}
 
+	/**
+	 * @param recordLength the record length of a REL file, which is in the byte of the directory entry where GEOS
+	 * files have their structure, so it is set there too
+	 */
 	public void setRecordLength(int recordLength) {
-		this.recordLength= recordLength;
+		this.recordLength = recordLength;
+		geos[0] = recordLength;
 	}
 
 	@Override
@@ -541,7 +551,7 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 		} else if (this.name == null || that.name == null) {
 			return this.name == null ? -1 : 1;
 		} else {
-			return name.compareTo(that.name);
+			return name.compareToIgnoreCase(that.name);
 		}
 	}
 
@@ -604,8 +614,8 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 		// relative Track/Sector
 		data[offset + 21] = (byte) relTrack;
 		data[offset + 22] = (byte) relSector;
-		// GEOS
-		for (int i = 0; i <= 5 && i < geos.length; i++) {
+		// GEOS: structure, type, and the date and time down to the minute
+		for (int i = 0; i < geos.length; i++) {
 			data[offset + 23 + i] = (byte) geos[i];
 		}
 		// Size
@@ -621,5 +631,16 @@ public class CbmFile implements Comparable<CbmFile>, Serializable {
 		this.fsFile = fsFile;
 	}
 
+	public CbmFile getParent() {
+		return null;
+	}
 
+	public String getParentPath() {
+		return Optional.ofNullable(getParent())
+				.map(CbmFile::getParentPath)
+				.filter(Objects::nonNull)
+				.map(s -> s + File.separator + getName())
+				.orElse(getName());
+	}
+	
 }

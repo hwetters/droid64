@@ -27,22 +27,23 @@ public class ListTableCellRenderer extends DefaultTableCellRenderer {
 		label.setOpaque(true);
 		label.setFont(table.getFont());
 		if (model.getMode() == EntryTableModel.MODE_LOCAL) {
-			if (model.isFile(row)) {
-				if (model.isImageFile(row)) {
-					label.setForeground(Color.RED);
-					label.setBackground(Setting.DIR_LOCAL_BG.getColor());
-				} else {
-					label.setForeground(Setting.DIR_LOCAL_FG.getColor());
-					label.setBackground(Setting.DIR_LOCAL_BG.getColor());
-				}
-			} else {
-				label.setForeground(Color.BLUE);
-				label.setBackground(Setting.DIR_LOCAL_BG.getColor());
-			}
-			if (column == 3) {
+			label.setForeground(getLocalForeground(row));
+			label.setBackground(Setting.DIR_LOCAL_BG.getColor());
+			if (column == 2) {
 				label.setHorizontalAlignment(SwingConstants.RIGHT);
+			} else {
+				label.setHorizontalAlignment(SwingConstants.LEFT);
 			}
+		} else if (model.getMode() == EntryTableModel.MODE_ADF) {
+			if (column == 2 || column == 3) {
+				label.setHorizontalAlignment(SwingConstants.RIGHT);
+			} else {
+				label.setHorizontalAlignment(SwingConstants.LEFT);				
+			}
+			label.setForeground(table.getForeground());
+			label.setBackground(table.getBackground());
 		} else {
+			label.setHorizontalAlignment(SwingConstants.LEFT);
 			label.setForeground(table.getForeground());
 			label.setBackground(table.getBackground());
 		}
@@ -54,6 +55,16 @@ public class ListTableCellRenderer extends DefaultTableCellRenderer {
 		}
 
 		return label;
+	}
+
+	/**
+	 * @return the color of a file on the file system: disk images in red, folders in blue
+	 */
+	private Color getLocalForeground(int row) {
+		if (!model.isFile(row)) {
+			return Color.BLUE;
+		}
+		return model.isImageFile(row) ? Color.RED : Setting.DIR_LOCAL_FG.getColor();
 	}
 
 }

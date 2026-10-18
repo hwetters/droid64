@@ -1,0 +1,26 @@
+/* XPM */
+static char *droid64[] = {
+/* columns rows colors chars-per-pixel */
+"16 16 4 1 ",
+"  c #0027D9",
+". c #63C9D5",
+"X c white",
+"o c #778CE9",
+/* pixels */
+"                ",
+"                ",
+"                ",
+" ...   ..    .  ",
+".XXX. .XX.  .X. ",
+".XooX.XooX..XX. ",
+".XooX.XXX..XoX. ",
+".XooX.XooX.XoX. ",
+".XooX.XooX.XXXX.",
+".XooX.XooX...X. ",
+".XXX. .XX.  .X. ",
+" ...   ..    .  ",
+"                ",
+"                ",
+"                ",
+"                "
+};

@@ -16,9 +16,9 @@ public class CyclicGuardTest {
 		Assert.assertTrue("empty", new CyclicGuard<Integer>().addSilent(1));
 	}
 
-	@Test(expected = CbmException.class)
+	@Test
 	public void testGuard() throws CbmException {
-		CyclicGuard<FileType> guard = new CyclicGuard<>();
+		var guard = new CyclicGuard<FileType>();
 		guard.add(FileType.CBM);
 		Assert.assertFalse("cbm", guard.addSilent(FileType.CBM));
 		guard.add(FileType.SEQ);
@@ -33,6 +33,7 @@ public class CyclicGuardTest {
 
 		Assert.assertEquals("stream", 4, guard.stream().collect(Collectors.toList()).size());
 
-		guard.add(FileType.CBM);
+		// Only the second add of the same value may throw
+		Assert.assertThrows("cyclic", CbmException.class, () -> guard.add(FileType.CBM));
 	}
 }

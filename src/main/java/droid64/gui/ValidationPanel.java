@@ -33,6 +33,7 @@ public class ValidationPanel extends JPanel {
 	private static final long serialVersionUID = 1L;
 	private static final String HEADER_TRACK_SECTOR = "\nTrack/Sector\n------------\n";
 	private static final String HEADER_TRACK_SECTOR_FILE = "\nTrack/Sector\t File\n------------\t ----------------\n";
+	private static final String HEADER_ALLOCATION_UNIT_FILE = "\nAllocation unit\t File\n---------------\t ----------------\n";
 
 	private final EnumMap<ValidationError.Error, List<ValidationError>> errorMap = new EnumMap<>(ValidationError.Error.class);
 	private final JButton repairButton = new JButton("Repair");
@@ -169,11 +170,15 @@ public class ValidationPanel extends JPanel {
 		boolean hasFile = hasFile(key);
 		var buf = new StringBuilder();
 		buf.append(key);
-		buf.append(hasFile ? HEADER_TRACK_SECTOR_FILE : HEADER_TRACK_SECTOR);
+		if (key == ValidationError.Error.ERROR_CPM_ALLOCATION_UNIT_OUTSIDE_IMAGE) {
+			buf.append(HEADER_ALLOCATION_UNIT_FILE);
+		} else {
+			buf.append(hasFile ? HEADER_TRACK_SECTOR_FILE : HEADER_TRACK_SECTOR);
+		}
 		int i = 0;
 		for (var error : errorList) {
 			if (hasFile) {
-				buf.append(String.format("%3d/%-3d %s%n", error.getTrack(), error.getSector(), error.getFileName()));
+				buf.append(String.format("%s %s%n", error.getLocation(), error.getFileName()));
 			} else {
 				buf.append(
 						String.format("%3d/%-3d%s", error.getTrack(), error.getSector(), (i++ & 7) == 7 ? "\n" : " "));
@@ -185,10 +190,13 @@ public class ValidationPanel extends JPanel {
 	private boolean hasFile(ValidationError.Error key) {
 		switch (key) {
 		case ERROR_PARTITIONS_UNSUPPORTED:
+		case ERROR_PARTITION_SECTOR_ALREADY_USED:
 		case ERROR_FILE_SECTOR_OUTSIDE_IMAGE:
 		case ERROR_FILE_SECTOR_ALREADY_SEEN:
 		case ERROR_FILE_SECTOR_ALREADY_USED:
 		case ERROR_FILE_SECTOR_ALREADY_FREE:
+		case ERROR_CPM_ALLOCATION_UNIT_OUTSIDE_IMAGE:
+		case ERROR_FILE_CHAIN_TOO_SHORT:
 			return true;
 		default:
 			return false;

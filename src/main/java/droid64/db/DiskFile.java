@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.Arrays;
 
 import droid64.d64.CbmFile;
+import droid64.d64.DiskImage;
 import droid64.d64.FileType;
 import droid64.d64.Utility;
 
@@ -27,13 +28,20 @@ public class DiskFile extends Value implements Serializable {
 	public static final int FLAG_LOCKED = 1;
 	public static final int FLAG_NOT_CLOSED = 2;
 
+	/** Default constructor */
 	public DiskFile() {
 		super();
 	}
 
-	public DiskFile(CbmFile cf, int fileNumber) {
+	/**
+	 * Constructor
+	 * @param img
+	 * @param cf
+	 * @param fileNumber
+	 */
+	public DiskFile(DiskImage img, CbmFile cf, int fileNumber) {
 		this.name = cf.getName();
-		this.size = cf.getSizeInBlocks();
+		this.size = img.getDiskImageType().hasLongNames() ? cf.getSizeInBytes() : cf.getSizeInBlocks();
 		this.fileType = cf.getFileType();
 		this.fileNum = fileNumber;
 		this.flags = (cf.isFileLocked() ? DiskFile.FLAG_LOCKED : 0) | (cf.isFileClosed() ? 0 : DiskFile.FLAG_NOT_CLOSED);

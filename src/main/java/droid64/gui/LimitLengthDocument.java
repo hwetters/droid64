@@ -32,16 +32,18 @@ public class LimitLengthDocument extends PlainDocument {
 		if (str == null) {
 			return;
 		}
-		if ((getLength() + str.length()) <= limit) {
-			super.insertString(offset, str, attr);
+		// What fits, like the start of a longer name which is pasted
+		int room = limit - getLength();
+		if (room > 0) {
+			super.insertString(offset, str.length() > room ? str.substring(0, room) : str, attr);
 		}
 	}
 
 	public void setText(String text) {
 		try {
 			var attrs = new SimpleAttributeSet();
+			// Replace inserts the text, as much of it as fits
 			super.replace(0, getLength(), text, attrs);
-			insertString(0, text, attrs);
 		} catch (BadLocationException e) { /* ignore */ }
 	}
 

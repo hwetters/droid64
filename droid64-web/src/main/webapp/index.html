@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>droiD64 Web Services</title>
+	<meta name="description" content="Web services for listing, reading and changing Commodore disk images and archives.">
+	<link rel="stylesheet" href="css/c64.css?v=${project.version}-${build.time}">
+</head>
+<body>
+<main class="screen">
+	<header>
+		<h1>**** DROID64 WEB SERVICES V${project.version} ****</h1>
+		<p class="subtitle">64K RAM SYSTEM&nbsp; D64 D67 D71 D80 D81 D82 D88 D90 T64 LNX ADF ZIP RAR LHA</p>
+		<p class="ready">READY.<br><span class="cursor" aria-hidden="true"></span></p>
+	</header>
+
+	<p><a href="browser/">RUN DROID64 IN THE BROWSER</a>: the DroiD64 file manager itself, running on this page with
+	<a href="https://cheerpj.com/">CheerpJ</a>. The first start loads a Java runtime and takes a while. It is experimental,
+	and the C64 emulator needs WebGL: see <a href="about-browser.html">what the browser needs</a>.</p>
+
+	<p><a href="manual.html">USER MANUAL</a>: how to use DroiD64, its disk image formats, plugins and settings.</p>
+
+	<p><a href="releasenotes.html">RELEASE NOTES</a>: what is new in each version of DroiD64.</p>
+
+	<p>These services list, read and change Commodore disk images and archives. Nothing is stored on the server:
+	the image or archive is uploaded with each request, and changed images are sent back.</p>
+	<p>Disk images: D64, D67, D71, D81 (with partitions), D80, D82, D88, D90 (D9060 and D9090), T64 and LNX from Commodore
+	computers, and ADF from the Amiga, with directories, also hard disk images (<code>.hdf</code>) whose partitions are
+	listed like directories, and CP/M disks in D64, D71 and D81 images.
+	Disk images can be GZIP compressed, like <code>.d64.gz</code>. Archives: ZIP, RAR (also encrypted RAR 4) and LHA (<code>.lha</code>).
+	Everything can be listed and read. Files can be added to, renamed in and removed from D64, D67, D71, D81, D80, D82, D88 and D90
+	images, and CP/M disks, where files get CP/M names like <code>HELLO.TXT</code> in user area 0 and have no file type.
+	In T64 images, files can be added and renamed without changing their type, but not removed. In ADF images (DOS0
+	to DOS7, with the directory cache of DOS4 and DOS5 kept up to date, and names of up to 107 characters on DOS6 and
+	DOS7), files keep their names as they are, and names only differ when more than their case does; directories are
+	not removed. LNX images can't be changed.</p>
+	<p>All services except <code>types</code> use <code>POST</code> with <code>multipart/form-data</code>.
+	The image or archive is the part <code>image</code>, and its file name decides how it is read.
+	A <code>path</code> goes into folders, nested archives, disk images and partitions inside the upload,
+	separated by <code>/</code>, like <code>amiga/d81p.zip/d81p/c1581_partitioned.d81/PART1</code>.</p>
+	<p>Only the uploaded image itself, or a partition in it, can be changed. GZIP compressed images, like
+	<code>.d64.gz</code>, are supported and stay compressed. Errors are returned as JSON:
+	<code>{"error":"..."}</code>, with status 400, 404 (not found), 409 (already exists) or 413 (too large).</p>
+
+	<section class="service" id="list" aria-labelledby="list-title">
+		<h2 id="list-title"><span class="method">POST</span> api/list</h2>
+		<p>Lists the contents of an image or archive, or a folder or partition within it, as a JSON object.
+		<code>name</code> is the name of the uploaded file, also when <code>path</code> goes into it,
+		and <code>path</code> is the path which was listed, without empty names, or empty for the upload itself.
+		<code>label</code> is the disk name of a disk image or partition, otherwise the name of the archive or folder.
+		<code>type</code> is the type of disk image, as named by <code>types</code> (like <code>D64</code>, <code>D81</code>
+		or <code>D64_CPM_C128</code>), <code>ZIP</code>, <code>RAR</code> or <code>LHA</code> for archives, or <code>DIR</code> for folders.
+		<code>size</code> is the size in bytes of the disk image (uncompressed), partition or archive, and is left out for folders.
+		<code>diskid</code> is the disk ID and DOS type from the disk header, like <code>01 2A</code>. For ADF images it is the
+		file system type from the boot block, <code>DOS0</code> (OFS) to <code>DOS7</code>, and the volume name is the label.
+		It is empty for archives and folders.
+		<code>capabilities</code> tells what can be changed with <code>add</code>, <code>rename</code> and <code>remove</code>:
+		<code>support</code> is <code>full</code> for disk images, also CP/M disks, <code>partial</code> for T64 images,
+		which can't have files removed, and <code>readonly</code> for archives, folders, images within archives or other
+		images, LNX images, and ADF images whose bitmap isn't valid.</p>
+		<p>Each entry in <code>files</code> with <code>container</code> set can be listed by adding its name to the path.
+		<code>loadaddress</code> is the load address in hex, like <code>0801</code>: the first two bytes of a program (PRG)
+		file in a Commodore disk image, or from the directory of a T64 image. It is empty for other files, and in archives,
+		folders and ADF or CP/M images.
+		<code>md5sum</code> is the MD5 checksum of the file, as returned by <code>get</code>. It is empty for folders,
+		directories and partitions, and for files which could not be read, like encrypted ones without the password.
+		<code>recordlength</code> is the record length of a REL file, and is left out for other files.
+		<code>format</code> is given for files in disk images which have more than their data, and is left out for
+		other files. <code>get</code> with it returns all of the file: <code>cvt</code> for a GEOS file, as a Convert
+		file with its info block and VLIR records, and <code>r00</code> for a REL file, as a PC64 file with its name and
+		record length. <code>add</code> saves files in these formats as what is in them.</p>
+		<table>
+			<thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+			<tbody>
+				<tr><td>image</td><td>The disk image or archive.</td></tr>
+				<tr><td>path <span class="optional">opt</span></td><td>Where to list within the upload.</td></tr>
+				<tr><td>password <span class="optional">opt</span></td><td>Password for encrypted RAR archives.</td></tr>
+				<tr><td>name <span class="optional">opt</span></td><td>File name of the upload, if not the uploaded one.</td></tr>
+				<tr><td>recursive <span class="optional">opt</span></td><td><code>true</code> to list each container in it too,
+				all the way down: folders, directories, partitions, and archives and disk images within others. Each container
+				entry then has its own <code>files</code>, and <code>contenttype</code>, the type of what it is, like
+				<code>D64</code>, <code>ZIP</code> or <code>DIR</code>. A container which can't be listed, like an encrypted
+				archive without the password, has an <code>error</code> instead. At most 32 containers deep.</td></tr>
+			</tbody>
+		</table>
+		<pre>curl -F image=@games.d81 -F path=PART1 http://host/droid64/api/list
+{"name":"games.d81","path":"PART1","label":"PART1","type":"D81","size":40960,"diskid":"01 3D",
+  "capabilities":{"support":"full","add":true,"rename":true,"remove":true},"files":[
+  {"name":"HAZE","type":"PRG","blocks":24,"loadaddress":"0801","container":false,"md5sum":"e4d758fd31c68794bacd996f233b6d59"},
+  {"name":"SCORES","type":"REL","blocks":4,"loadaddress":"","recordlength":40,"format":"r00","container":false,"md5sum":"..."}]}</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/list" data-service="list">
+				<label for="list-image">image</label><input id="list-image" name="image" type="file" required>
+				<label for="list-path">path</label><input id="list-path" name="path" type="text" autocomplete="off">
+				<label for="list-password">password</label><input id="list-password" name="password" type="password" autocomplete="off">
+				<label for="list-recursive">recursive</label><input id="list-recursive" name="recursive" type="checkbox" value="true">
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<section class="service" id="compare" aria-labelledby="compare-title">
+		<h2 id="compare-title"><span class="method">POST</span> api/compare</h2>
+		<p>Compares two images or archives, or folders or partitions within them, with everything in them, as a
+		recursive <code>list</code> sees them. Entries are matched by their path from the top, like
+		<code>disks/game.d64/INTRO</code>; a second entry with the same name in a directory, which Commodore disks can
+		have, is <code>INTRO#2</code>. The reply has <code>left</code> and <code>right</code>, the name, path, label and
+		type of each; <code>sametype</code>, false when the images are of different types, like a D64 and a D71;
+		<code>identical</code>, true when they are of the same type and no entry differs; <code>onlyleft</code> and
+		<code>onlyright</code>, the entries only one of them has; and <code>different</code>, the entries both have,
+		with the <code>reasons</code> they differ: <code>md5sum</code>, <code>type</code> (like PRG and SEQ),
+		<code>container</code>, or <code>contenttype</code> (like a disk image of another type with the same name).</p>
+		<table>
+			<thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+			<tbody>
+				<tr><td>image1</td><td>The first image or archive.</td></tr>
+				<tr><td>image2</td><td>The second image or archive.</td></tr>
+				<tr><td>path1, path2 <span class="optional">opt</span></td><td>Where to start within each upload.</td></tr>
+				<tr><td>password1, password2 <span class="optional">opt</span></td><td>Passwords for encrypted RAR archives.</td></tr>
+				<tr><td>name1, name2 <span class="optional">opt</span></td><td>File names of the uploads, if not the uploaded ones.</td></tr>
+			</tbody>
+		</table>
+		<pre>curl -F image1=@old.d64 -F image2=@new.d64 http://host/droid64/api/compare
+{"left":{"name":"old.d64","path":"","label":"GAMES","type":"D64"},"right":{"name":"new.d64","path":"","label":"GAMES","type":"D64"},
+  "sametype":true,"identical":false,
+  "onlyleft":[{"path":"OLD INTRO","type":"PRG","size":1270,"container":false,"md5sum":"..."}],
+  "onlyright":[],
+  "different":[{"path":"GAME","reasons":["md5sum"],"left":{"type":"PRG","size":20480,"container":false,"md5sum":"..."},
+    "right":{"type":"PRG","size":20734,"container":false,"md5sum":"..."}}]}</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/compare" data-service="compare">
+				<label for="compare-image1">image1</label><input id="compare-image1" name="image1" type="file" required>
+				<label for="compare-image2">image2</label><input id="compare-image2" name="image2" type="file" required>
+				<label for="compare-path1">path1</label><input id="compare-path1" name="path1" type="text" autocomplete="off">
+				<label for="compare-path2">path2</label><input id="compare-path2" name="path2" type="text" autocomplete="off">
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<section class="service" id="get" aria-labelledby="get-title">
+		<h2 id="get-title"><span class="method">POST</span> api/get</h2>
+		<p>Returns the contents of a file in an image or archive, as stored. Files from disk images keep their load address.
+		With the <code>format</code> of the file from <code>list</code>, it returns all of a GEOS or REL file, named with
+		the extension, like <code>SCORES.r00</code>.</p>
+		<table>
+			<thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+			<tbody>
+				<tr><td>image</td><td>The disk image or archive.</td></tr>
+				<tr><td>entry</td><td>The name of the file, as listed.</td></tr>
+				<tr><td>path <span class="optional">opt</span></td><td>The folder or partition the file is in.</td></tr>
+				<tr><td>password <span class="optional">opt</span></td><td>Password for encrypted RAR archives.</td></tr>
+				<tr><td>format <span class="optional">opt</span></td><td><code>raw</code> for the data as stored, which is
+				the default, or the <code>format</code> of the file: <code>cvt</code> or <code>r00</code>.</td></tr>
+			</tbody>
+		</table>
+		<pre>curl -F image=@games.d81 -F path=PART1 -F entry=HAZE -o haze.prg http://host/droid64/api/get
+curl -F image=@games.d81 -F entry=SCORES -F format=r00 -o scores.r00 http://host/droid64/api/get</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/get" data-service="get">
+				<label for="get-image">image</label><input id="get-image" name="image" type="file" required>
+				<label for="get-entry">entry</label><input id="get-entry" name="entry" type="text" required autocomplete="off">
+				<label for="get-path">path</label><input id="get-path" name="path" type="text" autocomplete="off">
+				<label for="get-password">password</label><input id="get-password" name="password" type="password" autocomplete="off">
+				<label for="get-format">format</label><select id="get-format" name="format"><option value="raw">raw</option><option value="cvt">cvt</option><option value="r00">r00</option></select>
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<section class="service" id="create" aria-labelledby="create-title">
+		<h2 id="create-title"><span class="method">POST</span> api/create</h2>
+		<p>Returns a new, empty disk image. A name ending with the compressed extension, like
+		<code>.d64.gz</code>, gives a GZIP compressed image. <code>GET api/types</code> lists the types.</p>
+		<table>
+			<thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+			<tbody>
+				<tr><td>type</td><td>The image type, like D64, D71, D81 or D90_9060.</td></tr>
+				<tr><td>name</td><td>The file name, with the extension of the type.</td></tr>
+				<tr><td>diskName <span class="optional">opt</span></td><td>Disk name. The file name is used if left out.</td></tr>
+				<tr><td>diskId <span class="optional">opt</span></td><td>Disk ID. 01 if left out. For ADF and RDSK, the file system: DOS0 (OFS) to DOS7 (FFS with long names), OFS or FFS. A hard disk has FFS when it is none of them.</td></tr>
+				<tr><td>partitions <span class="optional">opt</span></td><td>For RDSK, an Amiga hard disk: its partitions, separated by commas. Each has its drive name and size in MB (or GB, with a G), and optionally its file system and volume name, like <code>DH0:100:FFS:System, DH1:1G</code>. Without a volume name, the first partition is named after diskName and the others after their drives. One partition of 100 MB, DH0, if left out. At most 2047 MB in all.</td></tr>
+			</tbody>
+		</table>
+		<pre>curl -F type=D64 -F name=games.d64 -F diskName=GAMES -o games.d64 http://host/droid64/api/create
+curl -F type=RDSK -F name=amiga.hdf -F diskName=System -F "partitions=DH0:100, DH1:400:FFS:Work" -o amiga.hdf http://host/droid64/api/create</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/create" data-service="create">
+				<label for="create-type">type</label><select id="create-type" name="type" required><option value="D64">D64</option></select>
+				<label for="create-name">name</label><input id="create-name" name="name" type="text" value="new.d64" required autocomplete="off">
+				<label for="create-disk-name">diskName</label><input id="create-disk-name" name="diskName" type="text" maxlength="30" autocomplete="off">
+				<label for="create-disk-id">diskId</label><input id="create-disk-id" name="diskId" type="text" maxlength="5" autocomplete="off">
+				<label for="create-partitions">partitions</label><input id="create-partitions" name="partitions" type="text" placeholder="DH0:100, DH1:400" autocomplete="off">
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<section class="service" id="add" aria-labelledby="add-title">
+		<h2 id="add-title"><span class="method">POST</span> api/add</h2>
+		<p>Adds a file to a disk image, or a partition in it, and returns the changed image.
+		An extension .prg, .seq, .usr, .rel or .del sets the file type and is removed from the name.
+		Other names get type PRG. A GEOS Convert file (.cvt) is saved as the GEOS file in it, and a PC64 file (.p00,
+		.r00 etc) as the file in it, with the name, and the record length of a REL file, which they have.</p>
+		<table>
+			<thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+			<tbody>
+				<tr><td>image</td><td>The disk image.</td></tr>
+				<tr><td>file</td><td>The file to add.</td></tr>
+				<tr><td>entry <span class="optional">opt</span></td><td>The name in the image. The uploaded file name if left out.</td></tr>
+				<tr><td>path <span class="optional">opt</span></td><td>A partition to add the file to.</td></tr>
+				<tr><td>loadaddress <span class="optional">opt</span></td><td>A load address in hex, like <code>c000</code>, for a program
+				file which doesn't start with one. It is put before the data as its first two bytes. Program files from other places
+				usually start with their load address already.</td></tr>
+				<tr><td>overwrite <span class="optional">opt</span></td><td><code>true</code> to replace a file with the same name,
+				which is deleted after the new file is saved, like <code>@:</code> in CBM DOS. Without it, a file with the name is
+				refused with 409. Names which only differ in case are different names. Partitions, directories and files in T64
+				images can't be overwritten.</td></tr>
+				<tr><td>recordlength <span class="optional">opt</span></td><td>The record length, 1 to 254, of a REL file (.rel)
+				which isn't a PC64 file (.r00), for its side sectors. Without it, the length is guessed from the empty records DOS
+				writes ($FF and zeros), and a file without empty records is refused. Other files ignore it.</td></tr>
+			</tbody>
+		</table>
+		<pre>curl -F image=@games.d64 -F file=@hello.prg -o games.d64 http://host/droid64/api/add
+curl -F image=@games.d64 -F file=@code.bin -F entry=code.prg -F loadaddress=c000 -o games.d64 http://host/droid64/api/add
+curl -F image=@games.d64 -F file=@hello.prg -F overwrite=true -o games.d64 http://host/droid64/api/add
+curl -F image=@games.d64 -F file=@people.rel -F recordlength=64 -o games.d64 http://host/droid64/api/add</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/add" data-service="add">
+				<label for="add-image">image</label><input id="add-image" name="image" type="file" required>
+				<label for="add-file">file</label><input id="add-file" name="file" type="file" required>
+				<label for="add-entry">entry</label><input id="add-entry" name="entry" type="text" autocomplete="off">
+				<label for="add-path">path</label><input id="add-path" name="path" type="text" autocomplete="off">
+				<label for="add-load-address">loadaddress</label><input id="add-load-address" name="loadaddress" type="text" maxlength="6" autocomplete="off" placeholder="c000">
+				<label for="add-overwrite">overwrite</label><input id="add-overwrite" name="overwrite" type="checkbox" value="true">
+				<label for="add-record-length">recordlength</label><input id="add-record-length" name="recordlength" type="number" min="1" max="254" autocomplete="off">
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<section class="service" id="remove" aria-labelledby="remove-title">
+		<h2 id="remove-title"><span class="method">POST</span> api/remove</h2>
+		<p>Removes a file from a disk image, or a partition in it, and returns the changed image.
+		The blocks of the file are freed. Partitions and directories can't be removed.</p>
+		<table>
+			<thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+			<tbody>
+				<tr><td>image</td><td>The disk image.</td></tr>
+				<tr><td>entry</td><td>The name of the file, as listed.</td></tr>
+				<tr><td>path <span class="optional">opt</span></td><td>The partition the file is in.</td></tr>
+			</tbody>
+		</table>
+		<pre>curl -F image=@games.d64 -F entry=HELLO -o games.d64 http://host/droid64/api/remove</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/remove" data-service="remove">
+				<label for="remove-image">image</label><input id="remove-image" name="image" type="file" required>
+				<label for="remove-entry">entry</label><input id="remove-entry" name="entry" type="text" required autocomplete="off">
+				<label for="remove-path">path</label><input id="remove-path" name="path" type="text" autocomplete="off">
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<section class="service" id="rename" aria-labelledby="rename-title">
+		<h2 id="rename-title"><span class="method">POST</span> api/rename</h2>
+		<p>Renames a file or partition in a disk image, or a file in a partition, and returns the changed image.
+		An extension .prg, .seq, .usr or .del on the new name changes the type of a file and is removed.
+		Without one the type is kept.</p>
+		<table>
+			<thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+			<tbody>
+				<tr><td>image</td><td>The disk image.</td></tr>
+				<tr><td>entry</td><td>The name of the file, as listed.</td></tr>
+				<tr><td>newName</td><td>The new name.</td></tr>
+				<tr><td>path <span class="optional">opt</span></td><td>The partition the file is in.</td></tr>
+			</tbody>
+		</table>
+		<pre>curl -F image=@games.d64 -F entry=HELLO -F newName=GOODBYE -o games.d64 http://host/droid64/api/rename</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/rename" data-service="rename">
+				<label for="rename-image">image</label><input id="rename-image" name="image" type="file" required>
+				<label for="rename-entry">entry</label><input id="rename-entry" name="entry" type="text" required autocomplete="off">
+				<label for="rename-new-name">newName</label><input id="rename-new-name" name="newName" type="text" required autocomplete="off">
+				<label for="rename-path">path</label><input id="rename-path" name="path" type="text" autocomplete="off">
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<section class="service" id="types" aria-labelledby="types-title">
+		<h2 id="types-title"><span class="method">GET</span> api/types</h2>
+		<p>Lists the disk image types which can be created, with their names, file extensions and
+		<code>capabilities</code>, as JSON. The capabilities are those of a <code>list</code> of an uploaded image of the type.</p>
+		<pre>curl http://host/droid64/api/types
+[{"type":"D64","name":"D64 (C1541)","extension":".d64",
+  "capabilities":{"support":"full","add":true,"rename":true,"remove":true}}, ...]</pre>
+		<details>
+			<summary>TRY IT</summary>
+			<form action="api/types" data-service="types" data-method="GET">
+				<button type="submit">RUN</button>
+			</form>
+			<div class="result" aria-live="polite"></div>
+		</details>
+	</section>
+
+	<footer>
+		<p>droiD64 - a file manager for Commodore disk images. <a href="http://droid64.sourceforge.net/">droid64.sourceforge.net</a></p>
+	</footer>
+</main>
+<script src="js/services.js?v=${project.version}-${build.time}"></script>
+</body>
+</html>

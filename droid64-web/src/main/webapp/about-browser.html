@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>DroiD64 in the browser</title>
+	<meta name="description" content="What DroiD64 and the C64 emulator need to run in a web browser.">
+	<link rel="stylesheet" href="css/c64.css?v=${project.version}-${build.time}">
+</head>
+<body>
+<main class="screen">
+	<header>
+		<h1>**** DROID64 IN THE BROWSER ****</h1>
+		<p class="ready">READY.<br><span class="cursor" aria-hidden="true"></span></p>
+	</header>
+
+	<p><a href="browser/">RUN DROID64 IN THE BROWSER</a> runs the DroiD64 file manager on a web page with
+	<a href="https://cheerpj.com/">CheerpJ</a>, a Java runtime for the browser. Programs on a disk image can be run there
+	in a C64 emulator: <a href="https://emulatorjs.org/">EmulatorJS</a> with its cores of
+	<a href="https://vice-emu.sourceforge.io/">VICE</a>.</p>
+
+	<p>Running DroiD64 and VICE in the browser is experimental, and your mileage may vary: it depends on the browser,
+	its version, the graphics of the computer and a large portion of luck.</p>
+
+	<h2>Internet access</h2>
+	<p>The browser loads CheerpJ and EmulatorJS from their servers. The first start loads a Java runtime and takes a
+	while.</p>
+
+	<h2>WebGL and hardware acceleration</h2>
+	<p>The emulator draws with WebGL, so it needs a browser with WebGL and, in practice, hardware acceleration turned
+	on. Without it, browsers may have no WebGL at all, and the emulator says that WebGL is not available.</p>
+	<ul>
+		<li>Chrome and Edge: Settings, System, <em>Use graphics acceleration when available</em>.
+		<code>chrome://gpu</code> (<code>edge://gpu</code>) shows whether WebGL is hardware accelerated.</li>
+		<li>Firefox: Settings, General, Performance, <em>Use hardware acceleration when available</em>, which shows when
+		<em>Use recommended performance settings</em> is unchecked. <code>about:support</code> shows the WebGL status
+		under Graphics.</li>
+	</ul>
+	<p>Restart the browser after changing it. Chrome also turns WebGL off for a page after a graphics problem: reload
+	the page, or restart the browser, if the emulator stops working.</p>
+
+	<footer>
+		<p><a href="./">Web services</a> · droiD64 - a file manager for Commodore disk images.
+		<a href="http://droid64.sourceforge.net/">droid64.sourceforge.net</a></p>
+	</footer>
+</main>
+</body>
+</html>
