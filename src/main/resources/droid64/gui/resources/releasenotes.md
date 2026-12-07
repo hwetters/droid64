@@ -2,6 +2,10 @@
 
 ## Version ${project.version}
 
+- *To be defined.*
+
+## Version 0.98
+
 - **Amiga disks (ADF)**
   - ADF images are read and written, DOS0 to DOS7: OFS and FFS, also in international mode, with a directory cache (DOS4 and DOS5), whose cache blocks are kept up to date, and with long names (DOS6 and DOS7) of up to 107 characters, which AmigaOS 3.2 reads. Comments which don't fit after a long name are kept in comment blocks.
   - Files are copied to them, renamed and deleted, directories made and deleted, and the disk renamed. New 880 kB ADF disks can be created with any of these file systems.

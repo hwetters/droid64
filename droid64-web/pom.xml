@@ -9,7 +9,7 @@
 
 	<groupId>droid64</groupId>
 	<artifactId>droid64-web</artifactId>
-	<version>0.98-SNAPSHOT</version>
+	<version>0.99-SNAPSHOT</version>
 	<packaging>war</packaging>
 	<name>droiD64 web services</name>
 
